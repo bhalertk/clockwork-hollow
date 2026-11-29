@@ -1210,4 +1210,203 @@ assert.ok(docks.labels.includes('區域 4 · 地下熔塢'),'region 4 has its ow
 assert.equal(createGame({'steam-city-progress-v1':JSON.stringify({postFall:true,familyStage:8,duelistDefeated:true})}).run('room===35 && dockFallPending'),true,'older boss victories receive the new story transition');
 docks.buttons['#restart-button']._click();assert.equal(docks.run('!dockEntered && !dockShortcut && !dockCheckpoint.activated && dockFallTick===-1'),true,'new game clears region 4 progression');
 
-console.log('All exploration, story, combat, parkour, gauntlet, altar, spear, economy, equipment and save checks passed.');
+// Quest 1 connects the new smith, a dedicated boss arena, and a rescued merchant.
+function foundryGame(){const g=createGame();g.run('postFall=true;familyStage=8;duelistDefeated=true;dockEntered=true;dockArrivalStage=4;dockCheckpoint.activated=true;activeCheckpoint="dock";importantGear1=true;altar1Claimed=true;changeRoom(36);invulnerability=99999');return g;}
+const smith=foundryGame();
+smith.run('changeRoom(39);wildEnemies.forEach(e=>e.health=0);player.x=assistantGate.x;player.y=293;player.grounded=true');smith.key('KeyE');smith.run('update()');
+assert.equal(smith.run('room===39 && smithQuestStage===0'),true,'the assistant arena requires the smith quest');
+smith.run('changeRoom(36);player.x=blacksmith.x;player.y=443;player.vx=0');smith.key('KeyE');smith.run('update();journalOpen=true;draw();journalOpen=false');
+assert.equal(smith.run('smithQuestStage'),1,'the smith gives quest 1');
+assert.ok(smith.labels.includes('任務 1：尋找被感染的助手'),'the journal records the quest');
+assert.equal(createGame(smith.storageData).run('smithQuestStage'),1,'the accepted quest persists');
+smith.run('changeRoom(39);wildEnemies.forEach(e=>e.health=0);player.x=230;player.y=443;player.grounded=true;player.vx=0');
+smith.key('Space');smith.run('for(let i=0;i<55;i++)update()');smith.keyup('Space');assert.equal(smith.run('player.y'),363);
+smith.key('KeyD');for(let i=0;i<25&&smith.run('player.x')<275;i++)smith.run('update()');smith.keyup('KeyD');smith.run('player.vx=0');
+smith.key('Space');smith.key('KeyD');for(let i=0;i<70;i++){if(smith.run('player.x')>=440){smith.keyup('KeyD');smith.run('player.vx=0');}smith.run('update()');if(i>5&&smith.run('player.grounded'))break;}smith.keyup('Space');smith.keyup('KeyD');
+assert.equal(smith.run('player.y'),293,'ordinary jumps reach the assistant entrance');
+smith.key('KeyD');for(let i=0;i<20&&smith.run('player.x')<440;i++)smith.run('update()');smith.keyup('KeyD');smith.run('player.vx=0');
+smith.key('KeyE');smith.run('update();draw()');assert.equal(smith.run('room===40 && smithQuestStage===2 && assistantIntroActive()'),true,'the assistant has a dedicated boss room and introduction');
+const introStart=smith.run('player.x');smith.key('KeyD');smith.run('update()');assert.equal(smith.run('player.x'),introStart,'the introduction pauses movement');
+for(let i=0;i<3;i++)smith.key('KeyE');assert.equal(smith.run('assistantActive()'),true);
+smith.run('player.x=0;player.y=443');smith.key('KeyE');smith.run('update()');assert.equal(smith.run('room'),40,'the arena door locks during combat');
+smith.run('assistantBoss.timer=1;update()');assert.equal(smith.run('assistantBoss.state'),'burrow','the trap attack starts by burrowing');
+smith.run('player.x=615;player.y=443;player.facing=1;attackCooldown=0');smith.attack();smith.run('update()');
+assert.equal(smith.run('assistantBoss.health'),18,'the buried assistant cannot be hit');
+smith.run('while(assistantBoss.state==="burrow")update();draw()');assert.equal(smith.run('assistantBoss.state'),'eruptionTell','emergence has a fixed dust warning');
+smith.run('for(let i=0;i<56;i++)update()');assert.equal(smith.run('assistantTraps.length'),2,'phase one throws two delayed gear traps');
+smith.run('assistantBoss.state="recover";assistantBoss.timer=999;{const t=assistantTraps.find(t=>t.cy===451);player.x=t.cx-15;player.y=443;}invulnerability=0;health=4;player.vx=0;update()');
+assert.equal(smith.run('health'),4,'unarmed traps give the player time to react');
+smith.run('for(let i=0;i<50;i++)update()');assert.equal(smith.run('health'),3,'expanded traps damage the player');
+smith.run('invulnerability=99999;{const t=assistantTraps.find(t=>t.cy===451);player.x=t.cx-60;player.y=443;}player.facing=1;attackCooldown=0;steam=0');smith.attack();smith.run('update()');
+assert.equal(smith.run('assistantTraps.some(t=>t.cy===451&&t.health>0)'),false,'the sword clears an armed trap');
+assert.equal(smith.run('steam'),0,'destroying traps cannot farm repair steam');
+smith.run('assistantTraps.length=0;assistantBoss.state="warning";assistantBoss.move="slide";assistantBoss.timer=1;assistantBoss.x=250;assistantBoss.direction=1;update();update()');
+assert.equal(smith.run('assistantBoss.state==="slide" && assistantBoss.x>250 && assistantBoss.h===40'),true,'the assistant uses a crouched ground slide');
+smith.run('for(let i=0;i<90;i++)update()');assert.equal(smith.run('assistantBoss.h'),66,'sliding restores the normal hitbox afterward');
+smith.run('assistantBoss.state="warning";assistantBoss.move="spikes";assistantBoss.timer=1;assistantBoss.x=750;player.x=450;player.y=443;player.vx=0;invulnerability=0;health=4;update();draw()');
+assert.equal(smith.run('assistantSpikes.length===3 && assistantSpikes.every(s=>!s.active)'),true,'all three floor spikes have a warning');
+assert.equal(smith.run('health'),4);smith.run('for(let i=0;i<72;i++)update()');assert.ok(smith.run('health')<4,'the spikes deal damage when they emerge');
+smith.run('invulnerability=99999;assistantSpikes.length=0;assistantBoss.state="recover";assistantBoss.timer=999;assistantBoss.health=10;assistantBoss.x=650;assistantBoss.y=419;player.x=600;player.y=443;player.facing=1;player.vx=0;attackCooldown=0');smith.attack();smith.run('update()');
+assert.equal(smith.run('assistantBoss.phase===2 && assistantBoss.health===9'),true,'half health activates phase two');
+smith.run('assistantTraps.length=0;assistantBoss.state="throw";assistantBoss.throwTimer=1;assistantBoss.y=350;assistantBoss.vy=-1;update()');assert.equal(smith.run('assistantTraps.length'),3,'phase two throws three traps');
+smith.run('assistantTraps.length=0;assistantBoss.state="recover";assistantBoss.timer=999;assistantBoss.x=650;assistantBoss.y=419;player.x=560;player.y=443;player.facing=1;steam=3;resetIronSpear()');smith.key('KeyV');smith.run('for(let i=0;i<7;i++)update()');
+assert.equal(smith.run('assistantBoss.health'),6,'the iron spear deals three damage to the assistant');
+smith.run('resetIronSpear();assistantBoss.health=1;player.x=600;player.y=443;player.vx=0;player.facing=1;attackCooldown=0');smith.attack();smith.run('update();draw()');
+assert.equal(smith.run('smithQuestStage===3 && !assistantActive() && assistantTraps.length===0 && assistantSpikes.length===0'),true,'winning frees the assistant and removes hazards');
+assert.equal(createGame(smith.storageData).run('smithQuestStage'),3,'victory survives reloading before reporting');
+smith.run('player.x=assistantBoss.x-75;player.y=443;player.vx=0');smith.key('KeyE');smith.run('update();draw()');
+assert.equal(smith.run('townMenu'),'assistant','the rescued assistant sells supplies immediately');
+assert.ok(smith.labels.includes('助手補給店'));
+smith.run('money=40;health=2;steam=0');smith.key('Digit1');assert.equal(smith.run('money===32 && health===3'),true,'buying a repair pack charges its price and heals');
+smith.clickCanvas(480,396);assert.equal(smith.run('money===17 && steam===3'),true,'mouse selection buys the full-pressure steam can');
+smith.key('Digit4');assert.equal(smith.run('money'),17,'a full steam meter cannot waste money');
+smith.run('money=0;health=1');smith.key('Digit2');assert.equal(smith.run('health'),1,'insufficient funds prevent purchases');smith.key('Escape');
+smith.run('player.x=0;player.y=443;player.vx=0');smith.key('KeyE');smith.run('update()');assert.equal(smith.run('room===39 && player.y===293'),true,'the arena returns safely to the entrance ledge');
+smith.run('changeRoom(36);player.x=blacksmith.x;player.y=443;player.vx=0;health=1');smith.key('KeyE');smith.run('update()');
+assert.equal(smith.run('smithQuestStage===4 && money===50 && health===4'),true,'reporting pays the quest reward and repairs the player');
+smith.key('KeyE');smith.run('update()');assert.equal(smith.run('money'),50,'the reward cannot be collected twice');
+smith.run('player.x=635;player.y=443;player.vx=0');smith.key('KeyE');smith.run('update()');assert.equal(smith.run('townMenu'),'assistant','the merchant moves beside the smith');smith.key('Escape');
+const merchantReload=createGame(smith.storageData);assert.equal(merchantReload.run('smithQuestStage'),4,'merchant availability persists');
+merchantReload.run('changeRoom(40);draw()');assert.equal(merchantReload.run('assistantActive()||assistantIntroActive()'),false,'the cleared boss does not respawn');
+const failedAssistant=foundryGame();failedAssistant.run('smithQuestStage=1;changeRoom(40);assistantIntroIndex=3;assistantBoss.health=5;assistantBoss.h=40;gameOver=true;resetGame();respawnTimer=0');
+assert.equal(failedAssistant.run('room===36 && smithQuestStage===2'),true,'losing returns to the dock station without losing the quest');
+failedAssistant.run('changeRoom(40)');assert.equal(failedAssistant.run('assistantBoss.health===18 && assistantBoss.h===66 && assistantTraps.length===0 && assistantIntroActive()'),true,'a retry resets the fight and its hitbox cleanly');
+
+// Both optional branches connect at two ends and grant their loot only once.
+const forks=foundryGame();
+for(const [sourceRoom,sideRoom,destRoom] of [[37,41,38],[38,42,39]]){
+  forks.run(`changeRoom(${sourceRoom});wildEnemies.forEach(e=>e.health=0);player.x=dockSideGates[room].x;player.y=dockSideGates[room].y+20;player.vx=0;player.vy=0`);forks.key('KeyE');forks.run('update();draw()');
+  assert.equal(forks.run('room'),sideRoom,'the elevated branch gate opens');
+  assert.equal(forks.run('wildEnemies.every(e=>e.irradiated)'),true);
+  forks.run(`wildEnemies.forEach(e=>e.health=0);{const cache=dockSideCaches[${sideRoom-41}];player.x=cache.x;player.y=cache.y;player.vx=0;player.vy=0;}update()`);
+  const cash=forks.run('money');forks.run('update();update()');assert.equal(forks.run('money'),cash,'cache rewards do not repeat');
+  forks.run('player.x=0;player.y=443;player.vx=0');forks.key('KeyE');forks.run('update()');assert.equal(forks.run('room'),sourceRoom,'the branch returns to its starting gate');
+  forks.run(`changeRoom(${sideRoom});player.x=door.x;player.y=443;player.vx=0`);forks.key('KeyE');forks.run('update()');assert.equal(forks.run('room'),destRoom,'the far exit rejoins the main route');
+  forks.run('player.x=dockSideReturns[room].x;player.y=443;player.vx=0');forks.key('KeyE');forks.run('update()');assert.equal(forks.run('room'),sideRoom,'the loop can be traversed in reverse');
+}
+assert.equal(forks.run('money===50 && dockSideLoot.every(Boolean)'),true,'the two caches give 20 and 30 coins');
+assert.equal(createGame(forks.storageData).run('dockSideLoot.every(Boolean)'),true,'branch rewards persist');
+// Optional cache platforms can be reached using only a basic jump and the repaired dash.
+const cacheRoute=foundryGame();
+for(const [sideRoom,startX,ledgeEnd,targetX] of [[41,250,305,505],[42,230,275,420]]){
+  cacheRoute.run(`changeRoom(${sideRoom});wildEnemies.forEach(e=>e.health=0);player.x=${startX};player.y=443;player.vx=0;player.grounded=true;invulnerability=99999;dashCooldown=0`);
+  cacheRoute.key('Space');cacheRoute.run('for(let i=0;i<55;i++)update()');cacheRoute.keyup('Space');
+  assert.equal(cacheRoute.run('player.y'),363,'the branch has a reachable first step');
+  cacheRoute.key('KeyD');for(let i=0;i<40&&cacheRoute.run('player.x')<ledgeEnd;i++)cacheRoute.run('update()');cacheRoute.keyup('KeyD');cacheRoute.run('player.vx=0');
+  cacheRoute.key('Space');cacheRoute.key('KeyD');
+  for(let i=0;i<80;i++){if(i===7)cacheRoute.key('ShiftLeft');if(cacheRoute.run('player.x')>=targetX){cacheRoute.keyup('KeyD');cacheRoute.run('player.vx=0');}cacheRoute.run('update()');if(i>5&&cacheRoute.run('player.grounded'))break;}
+  cacheRoute.keyup('Space');cacheRoute.keyup('KeyD');cacheRoute.keyup('ShiftLeft');
+  assert.equal(cacheRoute.run(`dockSideLoot[${sideRoom-41}]`),true,'jumping and dashing reaches the branch cache');
+}
+forks.run('changeRoom(41);wildEnemies.forEach(e=>e.health=0);wildTicks=134;player.x=475;player.y=443;player.vx=0;invulnerability=0;health=4;update()');assert.equal(forks.run('health'),3,'the cooling branch has its own timed hazard');
+smith.buttons['#restart-button']._click();assert.equal(smith.run('smithQuestStage===0 && dockSideLoot.every(v=>!v) && assistantTraps.length===0'),true,'a new game clears the quest, merchant and branch loot');
+
+// The assistant's equipment is permanent, restricted to rest-station changes, and balanced by costs.
+const newGear=foundryGame();newGear.run('smithQuestStage=4;money=200;player.x=635;player.y=443;player.vx=0');newGear.key('KeyE');newGear.run('update()');newGear.key('Tab');
+assert.equal(newGear.run('townMenu==="assistant" && assistantShopPage==="gear"'),true,'Tab opens the assistant equipment page');
+newGear.key('Digit1');assert.equal(newGear.run('purchases.chaincoil && money===155'),true,'the chain amplifier costs 45 coins');newGear.key('Digit1');assert.equal(newGear.run('money'),155,'permanent equipment cannot be charged twice');
+newGear.key('Digit2');newGear.clickCanvas(480,345);assert.equal(newGear.run('purchases.heatplate && purchases.salvagelens && money===95'),true,'keyboard and mouse can buy both other equipment pieces');
+newGear.key('Escape');newGear.key('KeyI');assert.equal(newGear.run('equipmentOpen'),false,'equipment changes remain restricted to rest stations');
+newGear.run('player.x=dockCheckpoint.x;player.y=443;player.vx=0');newGear.key('KeyI');newGear.run('draw()');
+newGear.clickCanvas(175,383);newGear.clickCanvas(480,383);newGear.clickCanvas(785,383);
+assert.equal(newGear.run('equipment.red==="chaincoil" && equipment.blue==="heatplate" && equipment.yellow==="salvagelens"'),true,'the fourth row in every equipment slot is selectable');
+const newGearReload=createGame(newGear.storageData);assert.equal(newGearReload.run('equipment.red==="chaincoil" && equipment.blue==="heatplate" && equipment.yellow==="salvagelens" && toolAmmo===0'),true,'the new loadout persists without repairing the damaged tools');
+newGear.key('Escape');newGear.run('changeRoom(37);wildEnemies.forEach((e,i)=>{e.health=i===0?5:0;e.state="recover";e.timer=999;e.x=520;});player.x=450;player.y=443;player.vx=0;player.facing=1;steam=2');newGear.key('KeyV');newGear.run('update()');
+assert.equal(newGear.run('steam===2 && !ironSpear.active'),true,'the stronger spear requires three steam');
+newGear.run('steam=3');newGear.key('KeyV');newGear.run('update();equipment.red="needle";for(let i=0;i<7;i++)update()');
+assert.equal(newGear.run('wildEnemies[0].health===1 && steam===0'),true,'the amplifier spends three steam for four damage fixed at cast time');
+newGear.run('resetIronSpear();wildEnemies.forEach(e=>e.health=0);health=4;invulnerability=0;wildTicks=134;player.x=565;player.y=443;player.vx=0;update()');
+assert.equal(newGear.run('health===3 && invulnerability===150'),true,'the heat plate extends environmental protection');
+newGear.run('invulnerability=0;hurtPlayer(900)');assert.equal(newGear.run('invulnerability'),75,'the heat plate sacrifices general combat protection');
+newGear.run('changeRoom(36);player.x=100;player.y=443;player.vx=0;invulnerability=99999');newGear.key('KeyD');newGear.run('for(let i=0;i<25;i++)update()');newGear.keyup('KeyD');
+assert.ok(newGear.run('player.vx')>3.3&&newGear.run('player.vx')<3.33,'the heat plate applies its five percent movement penalty');
+newGear.run('dashCooldown=0');newGear.key('ShiftLeft');newGear.run('update()');assert.equal(newGear.run('dashCooldown'),60,'the salvage lens gives up the regulator dash cooldown');
+newGear.run('dashTimer=0;player.vx=0;dropCoins(player.x+80,player.y+20,5);update()');assert.equal(newGear.run('money'),100,'the salvage lens collects coins from farther away');
+newGear.buttons['#restart-button']._click();assert.equal(newGear.run('!purchases.chaincoil && !purchases.heatplate && !purchases.salvagelens && equipment.red==="needle"'),true,'new game resets the new equipment and unlocks');
+
+// Repairing the coworker and riding the main lift is resumable and does not spend healing steam.
+const city=foundryGame();city.run('player.x=505;player.y=443;player.vx=0');city.key('KeyE');city.run('update()');
+assert.equal(city.run('!coworkerRepaired && coworkerRepairTimer===0'),true,'the coworker needs the smith repair parts');
+city.run('changeRoom(39);wildEnemies.forEach(e=>e.health=0);player.x=740;player.y=443;player.grounded=true');city.key('Space');city.run('for(let i=0;i<55;i++)update()');city.keyup('Space');
+assert.equal(city.run('player.y'),363,'the main lift platform is reachable');city.key('KeyE');city.run('update()');assert.equal(city.run('citadelLiftTarget'),null,'the lift waits for the repaired coworker');
+city.run('smithQuestStage=4;changeRoom(36);player.x=505;player.y=443;player.vx=0;steam=1;saveProgress()');city.key('KeyE');city.run('update()');
+assert.equal(city.run('coworkerRepairTimer'),120);city.key('KeyD');city.key('KeyV');city.attack();city.run('for(let i=0;i<30;i++)update();draw()');
+assert.equal(city.run('player.x===460 && steam===1 && !ironSpear.active && coworkerRepairTimer===90'),true,'repair locks combat without consuming steam');
+city.key('Escape');city.run('update()');assert.equal(city.run('coworkerRepairTimer'),90,'repair can be paused');city.key('Escape');
+assert.equal(createGame({...city.storageData}).run('coworkerRepaired'),false,'reloading cannot skip an unfinished repair');
+city.run('for(let i=0;i<91;i++)update()');assert.equal(city.run('coworkerRepaired'),true);assert.equal(createGame({...city.storageData}).run('coworkerRepaired'),true,'the repaired core persists');
+city.run('changeRoom(39);wildEnemies.forEach(e=>e.health=0);player.x=740;player.y=363;player.vx=0');city.key('KeyE');city.run('update();draw()');
+assert.equal(city.run('citadelLiftTarget'),43);city.key('KeyV');city.attack();city.run('for(let i=0;i<30;i++)update()');
+assert.equal(city.run('!ironSpear.active && !attackQueued'),true,'lift travel prevents attacks');city.key('Escape');const liftTick=city.run('citadelLiftTick');city.run('update()');assert.equal(city.run('citadelLiftTick'),liftTick);city.key('Escape');
+const liftReload=createGame({...city.storageData});assert.equal(liftReload.run('room===39 && citadelLiftTarget===43'),true,'unfinished lift travel resumes after reload');liftReload.run('for(let i=0;i<144;i++)update()');assert.equal(liftReload.run('room===43 && citadelEntered'),true);
+city.run('for(let i=0;i<144;i++)update();draw()');assert.equal(city.run('room===43 && citadelEntered && activeCheckpoint==="citadelGate" && citadelCheckpoints[0].station.activated'),true,'both reach the region 5 entrance station');
+city.run('gameOver=true;resetGame();respawnTimer=0');assert.equal(city.run('room===43 && citadelLiftTarget===null && coworkerRepaired'),true,'death does not replay the lift or damage the coworker');
+city.run('player.x=0;player.y=443;player.vx=0');city.key('KeyE');city.run('update();for(let i=0;i<144;i++)update()');assert.equal(city.run('room===39 && player.y===363'),true,'the lift returns to the dock platform safely');
+city.key('KeyE');city.run('update();for(let i=0;i<144;i++)update()');assert.equal(city.run('room'),43,'the main lift works repeatedly in both directions');
+
+// Twenty rooms form a connected graph with loops, and both observation entrances require all relays.
+assert.equal(city.run('citadelZones.length'),20);city.run('const seenCity=new Set([43]);for(let pass=0;pass<20;pass++)for(const [a,b] of citadelEdges){if(seenCity.has(a))seenCity.add(b);if(seenCity.has(b))seenCity.add(a);}');
+assert.equal(city.run('seenCity.size'),20,'all region 5 rooms connect to the entrance');assert.ok(city.run('citadelEdges.length')>20,'the city has multiple loops');
+for(const [source,side] of [[61,'right'],[57,'down']]){city.run(`changeRoom(${source});wildEnemies.forEach(e=>e.health=0);player.x=${side==='right'?900:805};player.y=443;player.vx=0`);city.key('KeyE');city.run('update()');assert.equal(city.run('room'),source,'both observation entrances stay locked without power');}
+for(let i=0;i<3;i++){city.run(`changeRoom(citadelRelayRooms[${i}]);wildEnemies.forEach(e=>e.health=0);player.x=citadelConsole.x;player.y=443;player.vx=0`);city.key('KeyE');city.run('update()');assert.equal(city.run(`citadelRelays[${i}]`),true,'each relay can be activated');}
+assert.equal(createGame({...city.storageData}).run('citadelRelays.every(Boolean)'),true,'relay progress persists');
+city.run('player.x=900;player.y=443;player.vx=0');city.key('KeyE');city.run('update()');assert.equal(city.run('room'),62,'power opens the observatory');
+const preSurveyCoins=city.run('money');city.run('player.x=citadelConsole.x;player.y=443;player.vx=0');city.key('KeyE');city.run('update()');city.key('KeyE');city.run('update()');
+assert.equal(city.run('citadelSurveyed && money'),preSurveyCoins+60,'the observatory pays its completion reward once');
+
+// Every room can be crossed on foot using jump/dash, in both directions, without a fall rescue.
+city.run('let cityRescues=0;const oldCityRescue=dockLavaRescue;dockLavaRescue=()=>{const result=oldCityRescue();if(result)cityRescues++;return result;}');
+for(let id=43;id<=62;id++)for(const right of [true,false]){
+  city.run(`changeRoom(${id});wildEnemies.forEach(e=>e.health=0);citadelShots.length=0;keys.clear();player.x=${right?70:820};player.y=443;player.vx=0;player.vy=0;player.grounded=true;invulnerability=99999;dashCooldown=0;cityRescues=0;`);
+  const code=right?'KeyD':'KeyA';city.key(code);let jumpTick=0;
+  for(let tick=0;tick<650&&(right?city.run('player.x')<885:city.run('player.x')>25);tick++){
+    if(jumpTick&&city.run('player.grounded')){city.keyup('Space');jumpTick=0;}
+    const edge=city.run(`player.grounded&&roomPlatforms[room].some(p=>Math.abs(p.y-player.y-player.h)<.01&&player.x+player.w>p.x&&player.x<p.x+p.w&&${right?'p.x+p.w<880&&player.x+player.w>=p.x+p.w-24':'p.x>30&&player.x<=p.x+24'})`);
+    if(!jumpTick&&edge){city.key('Space');jumpTick=1;}
+    if(jumpTick){if(jumpTick===7)city.key('ShiftLeft');jumpTick++;}city.run('update()');
+  }
+  city.keyup(code);city.keyup('Space');city.keyup('ShiftLeft');
+  assert.ok(city.run(right?'player.x>=885':'player.x<=25'),`city room ${id} is traversable ${right?'right':'left'}`);
+  assert.equal(city.run('cityRescues'),0,`city room ${id} does not require a fall rescue`);
+}
+for(const [a,b] of JSON.parse(city.run('JSON.stringify(citadelVerticalEdges)'))){
+  city.run(`changeRoom(${b});wildEnemies.forEach(e=>e.health=0);player.x=220;player.y=443;player.vx=0;player.grounded=true;keys.clear();invulnerability=99999`);city.key('Space');city.run('for(let i=0;i<55;i++)update()');city.keyup('Space');city.key('KeyE');city.run('update()');assert.equal(city.run('room'),a,'upward connections are reachable by a basic jump');
+  city.run('wildEnemies.forEach(e=>e.health=0);player.x=805;player.y=443;player.vx=0');city.key('KeyE');city.run('update()');assert.equal(city.run('room'),b,'the same connection returns downward');
+}
+
+// Factions have distinct NPCs; raven scouting reveals routes without claiming exploration.
+function citadelGame(){const g=foundryGame();g.run('smithQuestStage=4;coworkerRepaired=true;citadelEntered=true;citadelCheckpoints[0].station.activated=true;activeCheckpoint="citadelGate";changeRoom(43)');return g;}
+const factions=citadelGame();factions.run('changeRoom(46);player.x=595;player.y=443;player.vx=0');factions.key('KeyE');factions.run('update();draw()');assert.ok(factions.run('logMessage').includes('站住'),'the flame representative speaks forcefully');
+factions.run('changeRoom(51);player.x=680;player.y=443;player.vx=0');factions.key('KeyE');factions.run('update();mapOpen=true;draw();mapOpen=false;journalOpen=true;draw();journalOpen=false');
+assert.equal(factions.run('factionTalkCounts[1]===1 && !visitedRooms[62]'),true,'ravens scout unknown rooms without marking them visited');assert.ok(factions.labels.includes('巨鐘觀測台'),'raven scouting exposes the destination on the map');
+assert.ok(factions.labels.some(t=>t.includes('兩派爭鬥多年')));assert.equal(createGame({...factions.storageData}).run('factionTalkCounts[1]'),1,'faction meetings persist');
+
+// Ten travel stations fit across two pages, including keyboard zero for the last one.
+city.run('citadelCheckpoints.forEach(c=>c.station.activated=true);changeRoom(43);player.x=350;player.y=443;player.vx=0');city.key('KeyG');city.run('draw()');assert.equal(city.run('travelPage'),1,'the city station opens the correct travel page');city.key('Digit0');assert.equal(city.run('room===60 && activeCheckpoint==="citadelCore"'),true,'zero travels to the tenth station');
+city.run('respawnTimer=0;player.y=443');city.key('KeyG');city.clickCanvas(480,270);assert.equal(city.run('room===51 && activeCheckpoint==="citadelTown"'),true,'scaled mouse selection uses the page offset');
+city.run('respawnTimer=0;player.y=443');city.key('KeyG');city.key('Tab');assert.equal(city.run('travelPage'),0,'Tab changes travel pages');city.key('Escape');
+assert.equal(createGame({...city.storageData}).run('room===51 && coworkerRepaired && citadelSurveyed'),true,'the new respawn station and city progression persist');
+
+// Region 5 enemies use a frontal shield, timed triple shots and a three-way chime fan.
+const cityFight=citadelGame();cityFight.run('changeRoom(49);wildEnemies.forEach((e,i)=>{if(i!==0)e.health=0;});wildEnemies[0].cooldown=0;player.x=wildEnemies[0].x-60;player.y=443;player.vx=0;invulnerability=99999;update()');
+assert.equal(cityFight.run('wildEnemies[0].state'),'guard');cityFight.run('player.x=wildEnemies[0].x-45;player.facing=1;attackCooldown=0;steam=0');cityFight.attack();cityFight.run('update()');assert.equal(cityFight.run('wildEnemies[0].health===4 && steam===0'),true,'the shield blocks frontal sword hits');
+cityFight.run('player.x=wildEnemies[0].x+40;player.facing=-1;attackCooldown=0');cityFight.attack();cityFight.run('update()');assert.equal(cityFight.run('wildEnemies[0].health'),3,'the shield remains vulnerable from behind');
+cityFight.run('wildEnemies[0].state="guard";wildEnemies[0].stun=0;wildEnemies[0].timer=1;wildEnemies[0].direction=-1;update();update()');assert.equal(cityFight.run('wildEnemies[0].state'),'lunge','the shield warning leads to a charge');
+cityFight.run('changeRoom(49);wildEnemies[0].health=0;wildEnemies[2].health=0;wildEnemies[1].cooldown=0;player.x=wildEnemies[1].x-100;player.y=443;player.vx=0;update();player.x=100;for(let i=0;i<81;i++)update()');
+assert.equal(cityFight.run('citadelShots.length'),3,'the clock sentry fires three shots at fixed intervals');
+cityFight.run('changeRoom(49);wildEnemies[0].health=0;wildEnemies[1].health=0;wildEnemies[2].cooldown=0;player.x=wildEnemies[2].x-100;player.y=443;player.vx=0;update();player.x=100;for(let i=0;i<65;i++)update()');
+assert.equal(cityFight.run('citadelShots.length===3 && new Set(citadelShots.map(s=>s.vy)).size===3'),true,'the flying machine emits a distinct three-way fan');
+cityFight.run('citadelShots.length=0;citadelShots.push({x:400,y:450,w:14,h:14,vx:-4,vy:0,life:100,active:true,owner:wildEnemies[2],kind:"tick"});player.x=350;player.y=443;player.vx=0;player.facing=1;attackCooldown=0');cityFight.attack();cityFight.run('update()');assert.equal(cityFight.run('citadelShots.every(s=>!s.active)'),true,'sword strikes can parry city projectiles');
+cityFight.run('changeRoom(43)');assert.equal(cityFight.run('citadelShots.length'),0,'leaving a room removes all city projectiles');
+cityFight.run('changeRoom(49);wildEnemies[0].health=0;wildEnemies[1].health=0;wildEnemies[2].state="recover";wildEnemies[2].timer=999;player.x=100;citadelShots.push({x:410,y:320,w:14,h:14,vx:0,vy:6,life:100,active:true,owner:wildEnemies[2],kind:"tick"});update()');assert.equal(cityFight.run('citadelShots.every(s=>!s.active)'),true,'solid platforms stop city projectiles');
+cityFight.run('changeRoom(49);wildEnemies[0].health=0;wildEnemies[2].health=0;wildEnemies[1].state="burst";wildEnemies[1].timer=25;wildEnemies[1].targetX=100;wildEnemies[1].targetY=443;player.x=100;update();wildEnemies[1].health=0;update()');
+assert.equal(cityFight.run('citadelShots.length'),0,'defeating a shooter clears its remaining projectiles');
+cityFight.run('changeRoom(45);wildEnemies[0].state="guard";wildEnemies[0].timer=1;wildEnemies[0].direction=-1;player.x=70;invulnerability=99999;for(let i=0;i<50;i++)update()');
+assert.ok(cityFight.run('wildEnemies[0].x')>=538,'a charging shield guard stays on its bank');
+cityFight.run('wildEnemies[0].state="recover";wildEnemies[0].timer=1;wildEnemies[0].cooldown=999;update()');const guardRestX=cityFight.run('wildEnemies[0].x');cityFight.run('for(let i=0;i<20;i++)update()');assert.ok(cityFight.run('wildEnemies[0].x')>guardRestX+5,'a guard patrols normally after stopping at the terrain edge');
+const citySupplies=citadelGame();
+for(let i=0;i<6;i++){citySupplies.run(`changeRoom(citadelCaches[${i}].room);wildEnemies.forEach(e=>e.health=0);{const c=citadelCaches[${i}];player.x=c.x;player.y=c.y;player.vx=0;player.vy=0;}update()`);const cash=citySupplies.run('money');citySupplies.run('update();update()');assert.equal(citySupplies.run('money'),cash,'a city cache cannot be claimed twice');}
+assert.equal(createGame({...citySupplies.storageData}).run('citadelLoot.every(Boolean)'),true,'all six city supply claims persist');
+city.buttons['#restart-button']._click();assert.equal(city.run('!coworkerRepaired && !citadelEntered && citadelCheckpoints.every(c=>!c.station.activated) && citadelRelays.every(v=>!v) && factionTalkCounts.every(v=>v===0)'),true,'new game clears city and faction progression');
+
+console.log('All exploration, story, combat, parkour, quests, merchants, city routes, factions, travel and save checks passed.');

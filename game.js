@@ -62,11 +62,65 @@ const dockZones = [
   {name:'墜落廢塢',platforms:[{x:0,y:485,w:960,h:55},{x:170,y:405,w:130,h:18},{x:650,y:380,w:145,h:18}],enemies:[]},
   {name:'熔爐棧橋',platforms:[{x:0,y:485,w:300,h:55},{x:430,y:485,w:200,h:55},{x:750,y:485,w:210,h:55},{x:230,y:395,w:115,h:18},{x:465,y:360,w:120,h:18},{x:695,y:395,w:110,h:18}],enemies:[{type:0,x:520},{type:1,x:805},{type:2,x:650}]},
   {name:'吊鏈升降井',platforms:[{x:0,y:485,w:280,h:55},{x:710,y:485,w:250,h:55},{x:230,y:405,w:115,h:18},{x:410,y:330,w:120,h:18},{x:580,y:400,w:115,h:18,dockLift:true,direction:-1},{x:710,y:345,w:120,h:18},{x:800,y:405,w:85,h:18}],enemies:[{type:1,x:790},{type:2,x:450}]},
-  {name:'舊泵房',platforms:[{x:0,y:485,w:960,h:55},{x:160,y:405,w:135,h:18},{x:400,y:335,w:135,h:18},{x:670,y:405,w:135,h:18}],enemies:[{type:0,x:380},{type:1,x:690}]}
+  {name:'舊泵房',platforms:[{x:0,y:485,w:960,h:55},{x:160,y:405,w:135,h:18},{x:400,y:335,w:135,h:18},{x:670,y:405,w:135,h:18}],enemies:[{type:0,x:380},{type:1,x:690}]},
+  {name:'封閉鑄造間',platforms:[{x:0,y:485,w:960,h:55}],enemies:[]},
+  {name:'冷卻水渠',platforms:[{x:0,y:485,w:290,h:55},{x:380,y:485,w:580,h:55},{x:220,y:405,w:110,h:18},{x:440,y:340,w:130,h:18},{x:700,y:405,w:130,h:18}],enemies:[{type:1,x:680},{type:2,x:470}]},
+  {name:'廢料倉庫',platforms:[{x:0,y:485,w:960,h:55},{x:170,y:405,w:120,h:18},{x:380,y:335,w:120,h:18},{x:650,y:405,w:130,h:18}],enemies:[{type:0,x:310},{type:1,x:700},{type:2,x:540}]}
 ];
 for(let i=0;i<dockZones.length;i++)roomPlatforms[36+i]=dockZones[i].platforms;
-function isDockRoom(){return room>=36&&room<=39;}
-function roamingEnemiesHere(){return isWildRoom()||isDockRoom();}
+const citadelNames=['降井驛站','斷鐘前庭','鏽雨大道','發條集市','東部配電塔','下層貨運道','凝水管廊','圓鐘廣場','舊城休息所','鐘影天橋','廢棄機庫','鉚釘回廊','中央繼電室','玻璃溫棚','吊橋機閣','靜默檔案庫','輻射沉降池','鐘核外環','西部動力井','巨鐘觀測台'];
+const citadelDistricts=[{name:'降井驛道',sky:'#162936',floor:'#516f77',light:'#b6d5c2'},{name:'鏽雨街區',sky:'#26303c',floor:'#7c6354',light:'#ddbf8b'},{name:'銅綠機庫',sky:'#1d352e',floor:'#527c69',light:'#a7d8ab'},{name:'靜默鐘核',sky:'#272238',floor:'#69627c',light:'#ccb5db'}];
+const citadelLayouts=[
+  [{x:0,y:485,w:960,h:55},{x:170,y:405,w:140,h:18},{x:400,y:335,w:135,h:18},{x:680,y:395,w:140,h:18}],
+  [{x:0,y:485,w:310,h:55},{x:410,y:485,w:550,h:55},{x:170,y:405,w:140,h:18},{x:430,y:345,w:140,h:18},{x:700,y:405,w:130,h:18}],
+  [{x:0,y:485,w:360,h:55},{x:530,y:485,w:430,h:55},{x:170,y:405,w:140,h:18},{x:600,y:405,w:140,h:18},{x:420,y:320,w:100,h:18}],
+  [{x:0,y:485,w:960,h:55},{x:170,y:405,w:140,h:18},{x:380,y:335,w:140,h:18},{x:590,y:265,w:140,h:18},{x:770,y:335,w:135,h:18}],
+  [{x:0,y:485,w:230,h:55},{x:330,y:485,w:320,h:55},{x:750,y:485,w:210,h:55},{x:170,y:405,w:140,h:18},{x:425,y:355,w:135,h:18},{x:680,y:405,w:130,h:18}],
+  [{x:0,y:485,w:960,h:55},{x:170,y:405,w:140,h:18},{x:415,y:405,w:130,h:18,citadelLift:true,direction:-1},{x:650,y:335,w:140,h:18}]
+];
+const citadelSafeRooms=[43,46,51,60,62];
+const citadelFactionIds=['neutral','flame','flame','flame','flame','raven','raven','neutral','raven','flame','flame','flame','neutral','raven','raven','raven','neutral','neutral','raven','neutral'];
+const citadelFactions={neutral:{name:'爭戰遺址',color:'#a7b5ac'},flame:{name:'火焰派',color:'#efa36b'},raven:{name:'烏鴉派',color:'#b2cbe5'}};
+let factionTalkCounts=[0,0];
+const factionNpcs=[{room:46,x:595,y:425,w:40,h:60,name:'焰鑄 · 火焰派',lines:['焰鑄：「站住！火焰派的爐街，不准隨便惹事！」','焰鑄：「和烏鴉派爭了多年，誰也不肯先低頭！」','焰鑄：「要穿過巨城？去街尾修好東部配電塔！」']},{room:51,x:680,y:431,w:36,h:54,name:'霧羽 · 烏鴉派',lines:['霧羽：「歡迎。別害怕，我能操縱烏鴉，牠們很友善。」','霧羽：「我們與火焰派爭鬥多年，城裡仍留著舊傷。」','霧羽：「烏鴉已帶回巨城路線。慢慢走，我們不會攔你。」']}];
+const citadelZones=citadelNames.map((name,i)=>{
+  const id=43+i,safe=citadelSafeRooms.includes(id),layout=safe?0:i%citadelLayouts.length;
+  const platforms=citadelLayouts[layout].map(p=>({...p}));
+  const floors=platforms.filter(p=>p.y===485&&p.w>=180);
+  const last=floors[floors.length-1],middle=floors.find(p=>p.x<=400&&p.x+p.w>=434)||floors.find(p=>p.x>=330&&p.w>=300)||last;
+  const specs=safe?[]:[{type:0,x:Math.max(middle.x+35,Math.min(390,middle.x+middle.w-65))},{type:1,x:Math.max(last.x+15,Math.min(740,last.x+last.w-130))},...(i%3===0?[{type:2,x:570}]:[])];
+  return {name,district:Math.floor(i/5),platforms,enemies:specs,layout};
+});
+for(let i=0;i<citadelZones.length;i++)roomPlatforms[43+i]=citadelZones[i].platforms;
+function isCitadelRoom(){return room>=43&&room<=62;}
+function industrialFoesHere(){return isDockRoom()||isCitadelRoom();}
+const citadelVerticalEdges=[[43,48],[44,49],[45,50],[47,52],[48,53],[50,55],[51,56],[52,57],[53,58],[54,59],[55,60],[57,62]];
+const citadelEdges=[];
+for(let row=0;row<4;row++)for(let col=0;col<4;col++)citadelEdges.push([43+row*5+col,44+row*5+col]);
+citadelEdges.push(...citadelVerticalEdges);
+const citadelUpGate={x:215,y:330,w:46,h:75},citadelDownGate={x:805,y:405,w:46,h:80};
+const citadelMainLift={x:735,y:315,w:55,h:90};
+const citadelRelayRooms=[47,55,61],citadelConsole={x:755,y:435,w:35,h:50};
+let coworkerRepaired=false,coworkerRepairTimer=0,citadelEntered=false,citadelLiftTarget=null,citadelLiftTick=0,citadelRelays=[false,false,false],citadelSurveyed=false,citadelLoot=Array(6).fill(false);
+const citadelCacheRooms=[46,49,54,56,59,61];
+const citadelCaches=citadelCacheRooms.map((id,i)=>{const p=citadelZones[id-43].platforms.filter(p=>p.y<485&&!p.citadelLift)[1];return {room:id,x:p.x+p.w/2-13,y:p.y-30,w:26,h:30,reward:15+i*2};});
+const citadelEnemyTypes=[{name:'輻射鐘盾衛',hp:4,color:'#718b79'},{name:'失控報時哨',hp:3,color:'#a18b61'},{name:'裂翼鳴鐘機',hp:2,color:'#8b819c'}];
+const citadelShots=[];
+function citadelNeighbor(direction){
+  const edge=citadelEdges.find(([a,b])=>direction==='right'?a===room&&b===room+1:direction==='left'?b===room&&a===room-1:direction==='down'?a===room&&b===room+5:b===room&&a===room-5);
+  return edge?(edge[0]===room?edge[1]:edge[0]):null;
+}
+function moveCitadel(direction){
+  if(direction==='left'&&room===43){beginCitadelLift(39);return;}
+  const target=citadelNeighbor(direction);
+  if(target===null){logMessage='這一側已被廢墟封住，查看地圖尋找其他通路。';logTimer=150;return;}
+  if(target===62&&!citadelRelays.every(Boolean)){logMessage='觀測台尚未通電。先啟動東部、中央與西部三座配電裝置。';logTimer=220;return;}
+  changeRoom(target);
+  if(direction==='down')Object.assign(player,{x:220,y:363,vx:0,vy:0,grounded:true});
+  if(direction==='up')Object.assign(player,{x:805,y:443,vx:0,vy:0,grounded:true});
+}
+function isDockRoom(){return room>=36&&room<=42;}
+function roamingEnemiesHere(){return isWildRoom()||isDockRoom()||isCitadelRoom();}
 let dockEntered=false,dockFallPending=false,dockFallTick=-1,dockArrivalStage=0,dockShortcut=false;
 const dockArrivalLines=[
   '女同事：「……下面竟然還有一座工廠。」',
@@ -77,6 +131,40 @@ function dockArrivalActive(){return room===36&&dockArrivalStage>0&&dockArrivalSt
 const dockEnemyTypes=[{name:'染疫熔錘鑄工',hp:4,color:'#a66c47'},{name:'輻射熔渣炮手',hp:3,color:'#987852'},{name:'吊鏈熱束機',hp:2,color:'#927466'}];
 const dockJet={x:560,y:395,w:45,h:90};
 const dockLever={x:835,y:430,w:30,h:55};
+let dockSideLoot=[false,false];
+const dockSideGates={37:{x:265,y:320,w:45,h:75,target:41},38:{x:440,y:255,w:45,h:75,target:42}};
+const dockSideReturns={38:{x:110,y:405,w:44,h:80,target:41},39:{x:110,y:405,w:44,h:80,target:42}};
+const dockSideCaches=[{room:41,x:505,y:310,w:26,h:30,reward:20},{room:42,x:420,y:305,w:26,h:30,reward:30}];
+const coolantJet={x:470,y:385,w:45,h:100};
+// Quest 1: 0 unknown, 1 accepted, 2 assistant found, 3 defeated, 4 reported.
+let smithQuestStage=0,assistantIntroIndex=0;
+const blacksmith={x:730,y:431,w:42,h:54};
+const assistantGoods=[{name:'小型修理包 · 生命 +1',price:8,health:1},{name:'雙重修理包 · 生命 +2',price:14,health:2},{name:'蒸汽補充罐 · 蒸汽 +1',price:6,steam:1},{name:'滿壓蒸汽罐 · 蒸汽補滿',price:15,steam:3}];
+let assistantShopPage='supplies';
+const assistantGearOffers=[{slot:'red',id:'chaincoil',name:'鐵鍊增幅器',price:45},{slot:'blue',id:'heatplate',name:'隔熱護板',price:35},{slot:'yellow',id:'salvagelens',name:'拾荒透鏡',price:25}];
+const assistantGate={x:438,y:260,w:48,h:75};
+const assistantIntroLines=[
+  '助手：「師傅……別過來……我控制不住鑽臂了！」',
+  '主角：「鐵匠在等你。我會讓它停下來。」',
+  '助手的核心閃出綠光，鑽臂鑽進了地板。'
+];
+function assistantIntroActive(){return room===40&&smithQuestStage>0&&smithQuestStage<3&&assistantIntroIndex<assistantIntroLines.length;}
+function assistantActive(){return room===40&&smithQuestStage>0&&smithQuestStage<3&&!assistantIntroActive()&&assistantBoss.health>0;}
+function assistantVulnerable(){return assistantActive()&&!['burrow','eruptionTell'].includes(assistantBoss.state);}
+const assistantBoss={x:665,y:419,w:66,h:66,health:18,maxHealth:18,state:'idle',timer:65,phase:1,attackIndex:0,move:'traps',direction:-1,vy:0,targetX:665,flash:0,musicTick:0};
+const assistantTraps=[],assistantSpikes=[];
+function resetAssistant(){
+  Object.assign(assistantBoss,{x:665,y:419,w:66,h:66,throwTimer:0,health:smithQuestStage>=3?0:18,state:smithQuestStage>=3?'defeated':'idle',timer:65,phase:1,attackIndex:0,move:'traps',direction:-1,vy:0,targetX:665,flash:0,musicTick:0});
+  assistantIntroIndex=0;assistantTraps.length=0;assistantSpikes.length=0;
+}
+function smithQuestText(){return ['任務 1：與廢塢的鐵匠交談','任務 1：尋找被感染的助手 · 舊泵房高處','任務 1：阻止失控的助手','任務 1：返回廢塢，向鐵匠回報','任務 1：已完成 · 助手已獲救'][smithQuestStage];}
+function talkToBlacksmith(){
+  if(smithQuestStage===0){smithQuestStage=1;logMessage='鐵匠：「助手被感染了！請去舊泵房高處找他。」任務 1 已接取。';}
+  else if(smithQuestStage<3)logMessage='鐵匠：「跟著散落的螺帽走。他在舊泵房高處，拜託帶他回來。」';
+  else if(smithQuestStage===3){smithQuestStage=4;money=Math.min(999999,money+50);health=playerMaxHealth();healingGlow();logMessage='任務 1 完成！助手已獲救。獲得 50 枚齒輪幣，另獲女同事修復組件。';}
+  else logMessage=coworkerRepaired?'鐵匠：「助手好多了。你們去巨城時，記得照顧彼此。」':'鐵匠：「修復組件已備好，去替你的同伴換上吧。」';
+  logTimer=300;saveProgress();playSound(330,.22,'triangle',440);
+}
 const wildPogoGate = {x: 730, y: 260, w: 45, h: 80};
 const wildPogoGoal = {x: 850, y: 235, w: 34, h: 40};
 const wildPogoTargets = [{x:280,y:440,w:54,h:18,flash:0},{x:450,y:375,w:54,h:18,flash:0},{x:620,y:310,w:54,h:18,flash:0}];
@@ -99,7 +187,7 @@ function resetDuelist() {
 let altar1Claimed = false, spearQueued = false, spearCooldown = 0;
 const wildAltar1 = {x:210,y:351,w:40,h:54};
 function playerMaxHealth() { return 3 + (altar1Claimed ? 1 : 0); }
-const ironSpear = {active:false,x:0,y:0,w:48,h:14,vx:0,phase:'out',ticks:0,hit:new Set()};
+const ironSpear = {active:false,x:0,y:0,w:48,h:14,vx:0,damage:3,phase:'out',ticks:0,hit:new Set()};
 function resetIronSpear() { ironSpear.active=false;ironSpear.hit.clear();spearQueued=false;spearCooldown=0; }
 const wildEnemies = [];
 const gauntletWaves=[[{type:0,x:650}],[{type:0,x:350},{type:1,x:720}],[{type:0,x:320},{type:1,x:740},{type:2,x:610}]];
@@ -124,6 +212,12 @@ function startPogoRun(message = '按住 S 加滑鼠左鍵下劈齒輪，反彈�
 }
 function resetWildRoom() {
   wildTicks=0; wildEnemies.length=0; gauntletWave=0; gauntletWait=0;
+  citadelShots.length=0;
+  resetAssistant();
+  if(isCitadelRoom()){
+    const zone=citadelZones[room-43];const lift=zone.platforms.find(p=>p.citadelLift);if(lift){lift.y=405;lift.direction=-1;}
+    spawnWildEnemies(zone.enemies);for(const foe of wildEnemies)foe.health=foe.maxHealth=citadelEnemyTypes[foe.type].hp;return;
+  }
   if(isDockRoom()){
     const lift=roomPlatforms[room].find(p=>p.dockLift);if(lift){lift.y=400;lift.direction=-1;}
     spawnWildEnemies(dockZones[room-36].enemies);
@@ -224,7 +318,7 @@ let logMessage = '', logTimer = 0, mapOpen = false, journalOpen = false, helpOpe
 let money = 0, shopNotice = '', travelNotice = '';
 const coins = [];
 const merchant = {x: 25, y: 443, w: 28, h: 42};
-const purchases = {piercer: false, fortress: false, magnet: false};
+const purchases = {piercer: false, fortress: false, magnet: false,chaincoil:false,heatplate:false,salvagelens:false};
 const allLogs = [logs[0], logs[1], secretLog, logs[2], shaftLog, bossLog, logs[4]];
 const memoryGears = [
   {room: 0, x: 300, y: 375, w: 22, h: 22, collected: false},
@@ -293,6 +387,8 @@ const townCheckpoint = {x: 350, y: 439, w: 32, h: 46, activated: false};
 const forestCheckpoint = {x: 460, y: 439, w: 32, h: 46, activated: false};
 const wildCheckpoint = {x:465,y:439,w:32,h:46,activated:false};
 const dockCheckpoint = {x:310,y:439,w:32,h:46,activated:false};
+const citadelCheckpoints=[{id:'citadelGate',room:43,name:'降井驛站',station:{x:350,y:439,w:32,h:46,activated:false}},{id:'citadelTown',room:51,name:'舊城休息所',station:{x:450,y:439,w:32,h:46,activated:false}},{id:'citadelCore',room:60,name:'鐘核外環',station:{x:450,y:439,w:32,h:46,activated:false}}];
+let travelPage=0;
 const travelDestinations = [
   {id: 'boiler', name: '鍋爐室', room: 0, station: checkpoint},
   {id: 'elevator', name: '升降機井', room: 2, station: elevatorCheckpoint},
@@ -300,7 +396,8 @@ const travelDestinations = [
   {id: 'town', name: '鐘樓鎮', room: 10, station: townCheckpoint},
   {id: 'forest', name: '果園休息地', room: 19, station: forestCheckpoint},
   {id:'wild',name:'獵者營地',room:32,station:wildCheckpoint},
-  {id:'dock',name:'墜落廢塢',room:36,station:dockCheckpoint}
+  {id:'dock',name:'墜落廢塢',room:36,station:dockCheckpoint},
+  ...citadelCheckpoints
 ];
 function nearbyStation() {
   return travelDestinations.find(destination => {
@@ -328,12 +425,21 @@ const townShops = [
 ];
 function townShopNear(shop) { return room === 10 && Math.abs(player.x + player.w / 2 - shop.x) < 55 && player.y + player.h > 420; }
 function openTownShop(shop) {
+  assistantShopPage='supplies';
   townMenu = shop.id; townNotice = ''; keys.clear();
   jumpQueued = false; jumpBuffer = 0; attackQueued = false; dashQueued = false; interactQueued = false; healQueued = false; toolQueued=false; spearQueued=false;
 }
 function townShopAction(index) {
-  if (townMenu === 'general') {
-    const item = townGoods[index]; if (!item) return;
+  if(townMenu==='assistant'&&assistantShopPage==='gear'){
+    if(smithQuestStage<3)return;
+    const offer=assistantGearOffers[index];if(!offer)return;
+    if(purchases[offer.id]){townNotice='已擁有'+offer.name+'，到休息站按 I 裝備。';return;}
+    if(money<offer.price){townNotice='齒輪幣不足，需要 '+offer.price+' 枚。';return;}
+    money-=offer.price;purchases[offer.id]=true;saveProgress();townNotice='已購買'+offer.name+'，到休息站按 I 裝備。';playSound(520,.2,'triangle',760);return;
+  }
+  if (townMenu === 'general' || townMenu === 'assistant') {
+    if(townMenu==='assistant'&&smithQuestStage<3)return;
+    const item = (townMenu==='assistant'?assistantGoods:townGoods)[index]; if (!item) return;
     if (item.health && health >= playerMaxHealth()) { townNotice = '生命已滿，不需要修理。'; return; }
     if (item.steam && steam >= 3) { townNotice = '蒸汽已滿，不需要補充。'; return; }
     if (money < item.price) { townNotice = '齒輪幣不足，需要 ' + item.price + ' 枚。'; return; }
@@ -365,6 +471,8 @@ function townShopAction(index) {
 const child = {x: 545, y: 447, w: 24, h: 38};
 let activeCheckpoint = null;
 function checkpointSpawn() {
+  if(citadelLiftTarget!==null)return {room:citadelLiftTarget===43?39:43,point:{x:citadelLiftTarget===43?735:45,y:citadelLiftTarget===43?363:443}};
+  const citadelSpawn=citadelCheckpoints.find(c=>c.id===activeCheckpoint&&c.station.activated);if(citadelSpawn)return {room:citadelSpawn.room,point:citadelSpawn.station};
   if(dockFallPending)return {room:35,point:{x:600,y:443}};
   if(dockArrivalActive()||(dockEntered&&dockArrivalStage>0&&dockArrivalStage<=dockArrivalLines.length))return {room:36,point:dockCheckpoint};
   if(activeCheckpoint==='dock'&&dockCheckpoint.activated)return {room:36,point:dockCheckpoint};
@@ -402,17 +510,20 @@ const equipmentOptions = {
   red: [
     {id: 'needle', name: '蒸汽飛針', description: '快速遠射，消耗 1 次', unlocked: () => true},
     {id: 'pulse', name: '擴散蒸汽彈', description: '範圍較大，可擊散彈幕；消耗 1 次', unlocked: () => true},
-    {id: 'piercer', name: '破甲飛針', description: '兩點傷害，較短射程；消耗 2 次', unlocked: () => coreCollected || purchases.piercer, hint: '取得動力核心或向商人購買'}
+    {id: 'piercer', name: '破甲飛針', description: '兩點傷害，較短射程；消耗 2 次', unlocked: () => coreCollected || purchases.piercer, hint: '取得動力核心或向商人購買'},
+    {id:'chaincoil',name:'鐵鍊增幅器',description:'V 鐵之矛傷害 4，蒸汽消耗增為 3',unlocked:()=>purchases.chaincoil,hint:'擊敗助手後向他購買 · 45 幣'}
   ],
   blue: [
     {id: 'guard', name: '緩衝護甲', description: '受傷後保護約 1.6 秒', unlocked: () => true},
     {id: 'rotor', name: '疾轉齒輪', description: '揮劍間隔縮短至約 0.28 秒', unlocked: () => true},
-    {id: 'fortress', name: '強韌護甲', description: '保護約 2.1 秒，移速降低 10%', unlocked: () => memoryGears.filter(gear => gear.collected).length >= 2 || purchases.fortress, hint: '收集兩枚記憶齒輪或向商人購買'}
+    {id: 'fortress', name: '強韌護甲', description: '保護約 2.1 秒，移速降低 10%', unlocked: () => memoryGears.filter(gear => gear.collected).length >= 2 || purchases.fortress, hint: '收集兩枚記憶齒輪或向商人購買'},
+    {id:'heatplate',name:'隔熱護板',description:'熔漿噴流保護 2.5 秒，移速降低 5%',unlocked:()=>purchases.heatplate,hint:'擊敗助手後向他購買 · 35 幣'}
   ],
   yellow: [
     {id: 'regulator', name: '壓力調節器', description: '蒸汽衝刺恢復得更快', unlocked: () => true},
     {id: 'springboots', name: '輕量彈簧靴', description: '左右移動速度稍微加快', unlocked: () => true},
-    {id: 'magnet', name: '磁吸裝置', description: '從更遠的位置收集記憶齒輪', unlocked: () => bossDefeated || purchases.magnet, hint: '擊敗蒸汽守衛或向商人購買'}
+    {id: 'magnet', name: '磁吸裝置', description: '從更遠的位置收集記憶齒輪', unlocked: () => bossDefeated || purchases.magnet, hint: '擊敗蒸汽守衛或向商人購買'},
+    {id:'salvagelens',name:'拾荒透鏡',description:'拾幣範圍擴至 90；衝刺仍為正常冷卻',unlocked:()=>purchases.salvagelens,hint:'擊敗助手後向他購買 · 25 幣'}
   ]
 };
 const shopItems = [
@@ -503,12 +614,13 @@ soundButton.addEventListener('click', () => {
   try { localStorage.setItem('steam-city-sound', muted ? 'off' : 'on'); } catch (error) { /* Keep the choice for this session. */ }
   if (!muted) unlockAudio();
 });
-const controls = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyA','KeyD','KeyW','KeyS','KeyR','KeyE','KeyQ','KeyV','KeyJ','KeyM','KeyH','KeyI','KeyF','KeyG','KeyT','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Tab','Escape','ShiftLeft','ShiftRight'];
+const controls = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyA','KeyD','KeyW','KeyS','KeyR','KeyE','KeyQ','KeyV','KeyJ','KeyM','KeyH','KeyI','KeyF','KeyG','KeyT','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Tab','Escape','ShiftLeft','ShiftRight'];
 window.addEventListener('keydown', e => {
   unlockAudio();
   if (controls.includes(e.code)) e.preventDefault();
-  if(dockFallTick>=0 && !['Escape','KeyM'].includes(e.code))return;
+  if((dockFallTick>=0||coworkerRepairTimer>0||citadelLiftTarget!==null)&&!['Escape','KeyM'].includes(e.code))return;
   if(dockArrivalActive()){if(!e.repeat&&e.code==='KeyE'){dockArrivalStage++;keys.clear();saveProgress();}return;}
+  if(assistantIntroActive()){if(!e.repeat&&e.code==='KeyE'){assistantIntroIndex++;keys.clear();}return;}
   if(duelIntroActive()) {
     if(!e.repeat && e.code==='KeyE'){duelIntroIndex++;keys.clear();if(!duelIntroActive()){logMessage='留意她的招架姿勢，避開突刺後反擊。';logTimer=180;}}
     return;
@@ -567,6 +679,7 @@ window.addEventListener('keydown', e => {
   if (won && !e.repeat && e.code === 'KeyE' && endingTime >= 660) { beginAfterFall(); return; }
   if (paused || helpOpen || deathTimer > 0 || respawnTimer > 0) return;
   if (townMenu) {
+    if(!e.repeat&&townMenu==='assistant'&&e.code==='Tab'){assistantShopPage=assistantShopPage==='supplies'?'gear':'supplies';townNotice='';return;}
     if (!e.repeat && /^Digit[1-6]$/.test(e.code)) townShopAction(Number(e.code.slice(-1)) - 1);
     return;
   }
@@ -580,6 +693,10 @@ window.addEventListener('keydown', e => {
     if (!e.repeat && e.code === 'Digit5') travelTo(4);
     if (!e.repeat && e.code === 'Digit6') travelTo(5);
     if (!e.repeat && e.code === 'Digit7') travelTo(6);
+    if (!e.repeat && e.code === 'Digit8') travelTo(7);
+    if (!e.repeat && e.code === 'Digit9') travelTo(8);
+    if (!e.repeat && e.code === 'Digit0') travelTo(9);
+    if (!e.repeat && e.code === 'Tab') travelPage=(travelPage+1)%Math.ceil(travelDestinations.length/6);
     return;
   }
   if (shopOpen) {
@@ -621,7 +738,7 @@ window.addEventListener('keydown', e => {
   if (mapOpen) return;
   if (!e.repeat && e.code === 'KeyG' && !gameOver && !won) {
     if (!nearbyStation()) { logMessage = '請靠近已啟動的休息站使用傳送。'; logTimer = 150; }
-    else { travelOpen = true; travelNotice = ''; keys.clear(); healTimer = 0; jumpQueued = false; jumpBuffer = 0; attackQueued = false; dashQueued = false; interactQueued = false; healQueued = false; toolQueued=false; spearQueued=false; }
+    else { travelOpen = true; travelPage=Math.max(0,Math.floor(travelDestinations.findIndex(c=>c.room===room)/6));travelNotice = ''; keys.clear(); healTimer = 0; jumpQueued = false; jumpBuffer = 0; attackQueued = false; dashQueued = false; interactQueued = false; healQueued = false; toolQueued=false; spearQueued=false; }
     return;
   }
   if (!e.repeat && e.code === 'KeyT' && room===34 && !gameOver && !won) { startPogoRun('重新開始下劈試煉。'); return; }
@@ -637,11 +754,12 @@ window.addEventListener('keydown', e => {
 });
 canvas.addEventListener('mousedown', e => {
   unlockAudio();
-  if (dockFallTick>=0 || dockArrivalActive() || farewellActive() || reunionActive() || duelIntroActive()) return;
+  if (citadelLiftTarget!==null || coworkerRepairTimer>0 || dockFallTick>=0 || dockArrivalActive() || assistantIntroActive() || farewellActive() || reunionActive() || duelIntroActive()) return;
   if (e.button !== 0 || deathTimer > 0 || respawnTimer > 0 || gameOver || won) return;
   if (townMenu) {
     const rect = canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) * canvas.width / rect.width, y = (e.clientY - rect.top) * canvas.height / rect.height;
+    if(townMenu==='assistant'&&x>=220&&x<=740&&y>=182&&y<=220){assistantShopPage=x<480?'supplies':'gear';townNotice='';return;}
     if (x >= 220 && x <= 740 && y >= 235 && y < 460) {
       const index = Math.floor((y - 235) / 45);
       if (y < 235 + index * 45 + 40) townShopAction(index);
@@ -652,8 +770,8 @@ canvas.addEventListener('mousedown', e => {
     const rect = canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) * canvas.width / rect.width;
     const y = (e.clientY - rect.top) * canvas.height / rect.height;
-    const index = Math.floor((y - 125) / 56);
-    if (x >= 220 && x <= 740 && index >= 0 && index < travelDestinations.length && y < 125 + index * 56 + 50) travelTo(index);
+    const localIndex=Math.floor((y-125)/56);const index=localIndex+travelPage*6;
+    if (x >= 220 && x <= 740 && localIndex>=0&&localIndex<6&&index<travelDestinations.length&&y<125+localIndex*56+50) travelTo(index);
     return;
   }
   if (shopOpen) {
@@ -670,7 +788,7 @@ canvas.addEventListener('mousedown', e => {
     const y = (e.clientY - rect.top) * canvas.height / rect.height;
     const slotIndex = Math.floor((x - 35) / 305);
     const itemIndex = Math.floor((y - 158) / 65);
-    if (slotIndex >= 0 && slotIndex < 3 && x >= 35 + slotIndex * 305 && x <= 315 + slotIndex * 305 && itemIndex >= 0 && itemIndex < 3) {
+    if (slotIndex >= 0 && slotIndex < 3 && x >= 35 + slotIndex * 305 && x <= 315 + slotIndex * 305 && itemIndex >= 0 && itemIndex < equipmentOptions[['red','blue','yellow'][slotIndex]].length) {
       const slot = ['red', 'blue', 'yellow'][slotIndex];
       selectEquipment(slot, equipmentOptions[slot][itemIndex]);
     }
@@ -689,7 +807,7 @@ window.addEventListener('keyup', e => {
 window.addEventListener('blur', () => { if (!gameOver && !won && !mapOpen && !journalOpen && !helpOpen && !equipmentOpen && !shopOpen && !travelOpen) { paused = true; pauseButton.textContent = '繼續'; } keys.clear(); jumpQueued = false; jumpBuffer = 0; attackQueued = false; dashQueued = false; interactQueued = false; healQueued = false; toolQueued=false; spearQueued=false; });
 function saveProgress() {
   try {
-    localStorage.setItem(saveKey, JSON.stringify({postFall, childConversation, familyStage, townGuideMask, townCloak, townPrizeCount, townCloakOwned, townCloakStyle, townPrizes, visitedRooms, checkpoint: checkpoint.activated, elevatorCheckpoint: elevatorCheckpoint.activated, greenhouseCheckpoint: greenhouseCheckpoint.activated, forestBossKey, forestBossDefeated, forestSeedOwned, forestSeedPlanted, importantGear1, farewellStage, reunionStage, townCheckpoint: townCheckpoint.activated, forestCheckpoint: forestCheckpoint.activated, wildCheckpoint:wildCheckpoint.activated, wildGauntletCleared, wildPogoRewardClaimed, altar1Claimed, duelistDefeated, dockEntered, dockFallPending, dockArrivalStage, dockShortcut, dockCheckpoint:dockCheckpoint.activated, activeCheckpoint, core: coreCollected, reactor: reactorPowered, bossDefeated, money, purchases, courseBestTicks, courseRewardClaimed, doubleJump: doubleJumpUnlocked, loadout: equipment, toolAmmo, gears: memoryGears.map(gear => gear.collected), logs: allLogs.map(log => log.read === true)}));
+    localStorage.setItem(saveKey, JSON.stringify({postFall, childConversation, familyStage, townGuideMask, townCloak, townPrizeCount, townCloakOwned, townCloakStyle, townPrizes, visitedRooms, checkpoint: checkpoint.activated, elevatorCheckpoint: elevatorCheckpoint.activated, greenhouseCheckpoint: greenhouseCheckpoint.activated, forestBossKey, forestBossDefeated, forestSeedOwned, forestSeedPlanted, importantGear1, farewellStage, reunionStage, townCheckpoint: townCheckpoint.activated, forestCheckpoint: forestCheckpoint.activated, wildCheckpoint:wildCheckpoint.activated, wildGauntletCleared, wildPogoRewardClaimed, altar1Claimed, duelistDefeated, dockEntered, dockFallPending, dockArrivalStage, dockShortcut, dockCheckpoint:dockCheckpoint.activated, smithQuestStage, dockSideLoot, coworkerRepaired, citadelEntered, citadelLiftTarget, citadelRelays, citadelSurveyed, citadelLoot, factionTalkCounts, citadelStations:citadelCheckpoints.map(c=>c.station.activated), activeCheckpoint, core: coreCollected, reactor: reactorPowered, bossDefeated, money, purchases, courseBestTicks, courseRewardClaimed, doubleJump: doubleJumpUnlocked, loadout: equipment, toolAmmo, gears: memoryGears.map(gear => gear.collected), logs: allLogs.map(log => log.read === true)}));
     storageAvailable = true; saveFeedbackTimer = 120;
   } catch (error) { storageAvailable = false; }
 }
@@ -717,10 +835,18 @@ function loadProgress() {
     forestCheckpoint.activated = saved.forestCheckpoint === true;
     altar1Claimed=saved.altar1Claimed===true;duelistDefeated=saved.duelistDefeated===true;
     wildCheckpoint.activated=saved.wildCheckpoint===true; wildGauntletCleared=saved.wildGauntletCleared===true; wildPogoRewardClaimed=saved.wildPogoRewardClaimed===true;
+    dockSideLoot=[0,1].map(i=>Array.isArray(saved.dockSideLoot)&&saved.dockSideLoot[i]===true);
+    smithQuestStage=Number.isInteger(saved.smithQuestStage)?Math.max(0,Math.min(4,saved.smithQuestStage)):0;
+    coworkerRepaired=smithQuestStage===4&&saved.coworkerRepaired===true;coworkerRepairTimer=0;
+    citadelEntered=coworkerRepaired&&saved.citadelEntered===true;citadelLiftTarget=coworkerRepaired&&[39,43].includes(saved.citadelLiftTarget)?saved.citadelLiftTarget:null;citadelLiftTick=0;
+    citadelRelays=[0,1,2].map(i=>Array.isArray(saved.citadelRelays)&&saved.citadelRelays[i]===true);citadelSurveyed=saved.citadelSurveyed===true;
+    factionTalkCounts=[0,1].map(i=>Array.isArray(saved.factionTalkCounts)&&Number.isSafeInteger(saved.factionTalkCounts[i])?Math.max(0,saved.factionTalkCounts[i]):0);
+    citadelLoot=citadelCaches.map((_,i)=>Array.isArray(saved.citadelLoot)&&saved.citadelLoot[i]===true);
+    citadelCheckpoints.forEach((c,i)=>c.station.activated=citadelEntered&&Array.isArray(saved.citadelStations)&&saved.citadelStations[i]===true);
     dockEntered=saved.dockEntered===true;dockFallPending=duelistDefeated&&!dockEntered;dockFallTick=-1;
     dockArrivalStage=Number.isInteger(saved.dockArrivalStage)?Math.max(0,Math.min(4,saved.dockArrivalStage)):0;
     dockShortcut=dockEntered&&saved.dockShortcut===true;dockCheckpoint.activated=dockEntered;
-    activeCheckpoint = ['boiler', 'elevator', 'greenhouse', 'town', 'forest', 'wild', 'dock'].includes(saved.activeCheckpoint) ? saved.activeCheckpoint : null;
+    activeCheckpoint = travelDestinations.some(c=>c.id===saved.activeCheckpoint) ? saved.activeCheckpoint : null;
     coreCollected = saved.core === true;
     reactorPowered = saved.reactor === true;
     bossDefeated = saved.bossDefeated === true;
@@ -734,7 +860,7 @@ function loadProgress() {
     courseBestTicks = Number.isSafeInteger(saved.courseBestTicks) && saved.courseBestTicks > 0 ? saved.courseBestTicks : null;
     courseRewardClaimed = saved.courseRewardClaimed === true;
     money = Number.isSafeInteger(saved.money) ? Math.max(0, Math.min(999999, saved.money)) : 0;
-    if (saved.purchases && typeof saved.purchases === 'object') { for (const id of ['piercer', 'fortress', 'magnet']) purchases[id] = saved.purchases[id] === true; }
+    if (saved.purchases && typeof saved.purchases === 'object') { for (const id of ['piercer', 'fortress', 'magnet','chaincoil','heatplate','salvagelens']) purchases[id] = saved.purchases[id] === true; }
     doubleJumpUnlocked = saved.doubleJump === true;
     if (Array.isArray(saved.gears)) memoryGears.forEach((gear, i) => { gear.collected = saved.gears[i] === true; });
     if (Array.isArray(saved.logs)) allLogs.forEach((log, i) => { log.read = saved.logs[i] === true; });
@@ -754,7 +880,7 @@ function loadProgress() {
         greenhouseCheckpoint.activated || memoryGears[7].collected || allLogs[6].read || courseRewardClaimed, courseRewardClaimed || courseBestTicks !== null, false, false, false, false, false, false];
     }
     while (visitedRooms.length < roomPlatforms.length) visitedRooms.push(false);
-    if (postFall) { doubleJumpUnlocked = false; resetEquipment(); toolAmmo = 0; }
+    if (postFall) { doubleJumpUnlocked = false; if(smithQuestStage<3)resetEquipment(); toolAmmo = 0; }
     health=playerMaxHealth();
     const savedSpawn = checkpointSpawn();
     visitedRooms[savedSpawn.room] = true;
@@ -770,7 +896,7 @@ function resetGame() {
   resetIronSpear();
   wallJumpLock = 0;
   const returningFromDeath = gameOver;
-  if (won) { postFall = false; childConversation = 0; familyStage = 0; townGuideMask = 0; townCloak = false; townPrizeCount = 0; townCloakStyle = 0; townCloakOwned = [false, false, false, false, false]; townPrizes = [0, 0, 0, 0, 0]; storyIntroTimer = 480; visitedRooms = Array.from({length: roomPlatforms.length}, (_, i) => i === 0); checkpoint.activated = false; elevatorCheckpoint.activated = false; greenhouseCheckpoint.activated = false; townCheckpoint.activated = false; forestCheckpoint.activated = false; wildCheckpoint.activated=false; wildGauntletCleared=false; wildPogoRewardClaimed=false; altar1Claimed=false;duelistDefeated=false;dockEntered=false;dockFallPending=false;dockFallTick=-1;dockArrivalStage=0;dockShortcut=false;dockCheckpoint.activated=false; activeCheckpoint = null; coreCollected = false; reactorPowered = false; bossDefeated = false; forestBossKey = false; forestBossDefeated = false; forestSeedOwned = false; forestSeedPlanted = false; importantGear1 = false; farewellStage = 0; reunionStage = 0; doubleJumpUnlocked = false; courseBestTicks = null; courseRewardClaimed = false; money = 0; Object.assign(purchases, {piercer: false, fortress: false, magnet: false}); memoryGears.forEach(gear => { gear.collected = false; }); allLogs.forEach(log => { log.read = false; }); resetEquipment(); saveProgress(); }
+  if (won) { postFall = false; childConversation = 0; familyStage = 0; townGuideMask = 0; townCloak = false; townPrizeCount = 0; townCloakStyle = 0; townCloakOwned = [false, false, false, false, false]; townPrizes = [0, 0, 0, 0, 0]; storyIntroTimer = 480; visitedRooms = Array.from({length: roomPlatforms.length}, (_, i) => i === 0); checkpoint.activated = false; elevatorCheckpoint.activated = false; greenhouseCheckpoint.activated = false; townCheckpoint.activated = false; forestCheckpoint.activated = false; wildCheckpoint.activated=false; wildGauntletCleared=false; wildPogoRewardClaimed=false; altar1Claimed=false;duelistDefeated=false;dockEntered=false;dockFallPending=false;dockFallTick=-1;dockArrivalStage=0;dockShortcut=false;dockCheckpoint.activated=false;smithQuestStage=0;dockSideLoot=[false,false];resetCitadelProgress(); activeCheckpoint = null; coreCollected = false; reactorPowered = false; bossDefeated = false; forestBossKey = false; forestBossDefeated = false; forestSeedOwned = false; forestSeedPlanted = false; importantGear1 = false; farewellStage = 0; reunionStage = 0; doubleJumpUnlocked = false; courseBestTicks = null; courseRewardClaimed = false; money = 0; Object.assign(purchases, {piercer: false, fortress: false, magnet: false,chaincoil:false,heatplate:false,salvagelens:false}); memoryGears.forEach(gear => { gear.collected = false; }); allLogs.forEach(log => { log.read = false; }); resetEquipment(); saveProgress(); }
   courseRunning = false; courseFinished = false; courseTicks = 0;
   coins.length = 0; sparks.length = 0; endingTime = 0; shakeTimer = 0; roomTitleTimer = 180; controlSwitch.active = false;
   const savedSpawn = checkpointSpawn();
@@ -800,9 +926,11 @@ function changeRoom(nextRoom) {
   const previousRoom = room;
   healTimer = 0; healGlowTimer = 0;
   room = nextRoom;
+  if(room===40&&smithQuestStage===1){smithQuestStage=2;saveProgress();}
   townMenu = null;
   if (!visitedRooms[room]) { visitedRooms[room] = true; saveProgress(); }
   courseRunning = room === 5; courseFinished = false; courseTicks = 0; roomTitleTimer = 180; shakeTimer = 0; logMessage = ''; logTimer = 0; coins.length = 0; sparks.length = 0; controlSwitch.active = false;
+  if(room===40)roomTitleTimer=0;
   if (previousRoom === 10 && nextRoom === 12) {
     townChildX = 125; logMessage = '小孩：「那邊就是水果森林！我陪你一起去。」'; logTimer = 220;
   }
@@ -818,6 +946,11 @@ function changeRoom(nextRoom) {
   const branchTransition = (previousRoom === 0 && nextRoom === 6) || (previousRoom >= 6 && previousRoom <= 8 && nextRoom >= 6 && nextRoom <= 8) || (previousRoom === 6 && nextRoom === 0);
   const returningToShaft = previousRoom === 3 && nextRoom === 2;
   Object.assign(player, {x: returningToShaft ? 805 : enteringFromLeft ? 70 : 820, y: returningToShaft ? 143 : 443, vx: 0, vy: 0, grounded: true, facing: enteringFromLeft ? 1 : -1});
+  if(previousRoom===41&&nextRoom===37)Object.assign(player,{x:270,y:353,facing:1});
+  if(previousRoom===42&&nextRoom===38)Object.assign(player,{x:440,y:288,facing:1});
+  if((previousRoom===41&&nextRoom===38)||(previousRoom===42&&nextRoom===39))Object.assign(player,{x:170,y:443,facing:1});
+  if((previousRoom===38&&nextRoom===41)||(previousRoom===39&&nextRoom===42))Object.assign(player,{x:820,y:443,facing:-1});
+  if(previousRoom===40&&nextRoom===39)Object.assign(player,{x:assistantGate.x+5,y:293,facing:1});
   if (previousRoom===34 && nextRoom===31) Object.assign(player,{x:wildPogoGate.x+5,y:298,facing:-1});
   if (previousRoom === 28 && nextRoom === 12) Object.assign(player, {x: seedGate.x + 8, y: 298, facing: -1});
   if (previousRoom === 12 && nextRoom === 10) Object.assign(player, {x: forestGate.x + 8, y: 353, facing: -1});
@@ -884,7 +1017,7 @@ restartButton.addEventListener('click', () => {
   storyIntroTimer = 480;
   postFall = false; childConversation = 0; familyStage = 0; townGuideMask = 0; townCloak = false; townPrizeCount = 0; townCloakStyle = 0; townCloakOwned = [false, false, false, false, false]; townPrizes = [0, 0, 0, 0, 0]; townMenu = null;
   visitedRooms = Array.from({length: roomPlatforms.length}, (_, i) => i === 0);
-  checkpoint.activated = false; elevatorCheckpoint.activated = false; greenhouseCheckpoint.activated = false; townCheckpoint.activated = false; forestCheckpoint.activated = false; wildCheckpoint.activated=false; wildGauntletCleared=false; wildPogoRewardClaimed=false; altar1Claimed=false;duelistDefeated=false;dockEntered=false;dockFallPending=false;dockFallTick=-1;dockArrivalStage=0;dockShortcut=false;dockCheckpoint.activated=false; activeCheckpoint = null; coreCollected = false; reactorPowered = false; bossDefeated = false; forestBossKey = false; forestBossDefeated = false; forestSeedOwned = false; forestSeedPlanted = false; importantGear1 = false; farewellStage = 0; reunionStage = 0; doubleJumpUnlocked = false; courseBestTicks = null; courseRewardClaimed = false; money = 0; Object.assign(purchases, {piercer: false, fortress: false, magnet: false});
+  checkpoint.activated = false; elevatorCheckpoint.activated = false; greenhouseCheckpoint.activated = false; townCheckpoint.activated = false; forestCheckpoint.activated = false; wildCheckpoint.activated=false; wildGauntletCleared=false; wildPogoRewardClaimed=false; altar1Claimed=false;duelistDefeated=false;dockEntered=false;dockFallPending=false;dockFallTick=-1;dockArrivalStage=0;dockShortcut=false;dockCheckpoint.activated=false;smithQuestStage=0;dockSideLoot=[false,false];resetCitadelProgress(); activeCheckpoint = null; coreCollected = false; reactorPowered = false; bossDefeated = false; forestBossKey = false; forestBossDefeated = false; forestSeedOwned = false; forestSeedPlanted = false; importantGear1 = false; farewellStage = 0; reunionStage = 0; doubleJumpUnlocked = false; courseBestTicks = null; courseRewardClaimed = false; money = 0; Object.assign(purchases, {piercer: false, fortress: false, magnet: false,chaincoil:false,heatplate:false,salvagelens:false});
   memoryGears.forEach(gear => { gear.collected = false; }); allLogs.forEach(log => { log.read = false; }); resetEquipment();
   won = false; resetGame(); saveProgress();
 });
@@ -927,6 +1060,7 @@ function damageBranchEnemy(grantsSteam, branchEnemy) {
 }
 function damageWildEnemy(foe, grantsSteam) {
   if (foe.health<=0) return;
+  if(isCitadelRoom()&&foe.type===0&&foe.state==='guard'&&grantsSteam&&((player.x>foe.x)===(foe.direction>0))){foe.flash=6;playSound(780,.06,'triangle',440);return;}
   foe.health--; foe.flash=10; foe.stun=12; foe.state='recover'; foe.timer=65;
   if (grantsSteam) steam=Math.min(3,steam+1);
   addSparks(foe.x+17,foe.y+18,'#b8ef83'); shakeTimer=4; playSound(160,.1,'square',95);
@@ -965,7 +1099,42 @@ function updateDockEnemy(foe){
   if(overlaps(player,shot))hurtPlayer(shot.x+shot.w/2);
   if(shot.life<=0||shot.x<-80||shot.x>1040)shot.active=false;
 }
+function fireCitadelShot(foe,spread=0){
+  const dx=foe.targetX-foe.x-17,dy=foe.targetY-foe.y-20,angle=Math.atan2(dy,dx)+spread,speed=foe.type===2?3.5:4.5;
+  citadelShots.push({x:foe.x+10,y:foe.y+14,w:14,h:14,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:140,active:true,owner:foe,kind:foe.type===2?'chime':'tick'});
+}
+function updateCitadelEnemy(foe){
+  if(foe.flash>0)foe.flash--;if(foe.cooldown>0)foe.cooldown--;
+  if(foe.stun>0)foe.stun--;
+  else if(foe.state==='recover'){
+    if(foe.type===2){foe.x+=(foe.homeX-foe.x)*.05;foe.y+=(foe.homeY-foe.y)*.05;}
+    if(--foe.timer<=0){foe.state='patrol';foe.cooldown=110;}
+  }else if(foe.state==='guard'){
+    if(--foe.timer<=0){const floor=roomPlatforms[room].find(p=>p.y===485&&foe.x>=p.x&&foe.x+foe.w<=p.x+p.w);foe.chargeMin=floor.x+8;foe.chargeMax=floor.x+floor.w-foe.w-8;foe.state='lunge';foe.timer=30;}
+  }else if(foe.state==='lunge'){
+    foe.x+=foe.direction*5.2;
+    if(--foe.timer<=0||foe.x<=foe.chargeMin||foe.x>=foe.chargeMax){foe.x=Math.max(foe.chargeMin,Math.min(foe.chargeMax,foe.x));foe.minX=Math.max(foe.chargeMin,foe.x-70);foe.maxX=Math.min(foe.chargeMax,foe.x+70);foe.direction=foe.x<=foe.chargeMin?1:foe.x>=foe.chargeMax?-1:foe.direction;foe.state='recover';foe.timer=90;}
+  }else if(foe.state==='warning'){
+    if(--foe.timer<=0){
+      if(foe.type===1){foe.state='burst';foe.timer=25;}
+      else{for(const angle of [-.3,0,.3])fireCitadelShot(foe,angle);foe.state='recover';foe.timer=125;playSound(330,.16,'triangle',220);}
+    }
+  }else if(foe.state==='burst'){
+    if(foe.timer===25||foe.timer===13||foe.timer===1){fireCitadelShot(foe);playSound(600,.05,'triangle',420);}
+    if(--foe.timer<=0){foe.state='recover';foe.timer=100;}
+  }else{
+    foe.phase+=.04;
+    if(foe.type===2){foe.x=foe.homeX+Math.sin(foe.phase)*55;foe.y=foe.homeY+Math.cos(foe.phase*.8)*18;}
+    else if(foe.type===0){foe.x+=foe.direction*.55;if(foe.x<=foe.minX||foe.x>=foe.maxX){foe.x=Math.max(foe.minX,Math.min(foe.maxX,foe.x));foe.direction=foe.x<=foe.minX?1:-1;}}
+    const dx=player.x+15-foe.x-17,dy=player.y+21-foe.y-20;
+    if(foe.cooldown===0&&Math.abs(dx)<(foe.type===0?190:340)&&Math.abs(dy)<(foe.type===2?250:110)){
+      foe.direction=dx<0?-1:1;foe.targetX=player.x+15;foe.targetY=player.y+21;foe.state=foe.type===0?'guard':'warning';foe.timer=foe.type===0?48:foe.type===1?55:65;
+    }
+  }
+  if(overlaps(player,foe))hurtPlayer(foe.x+17);
+}
 function updateWildRoom() {
+  if(room===40){updateAssistant();return;}
   if(room===35){updateDuelist();return;}
   wildTicks++;
   wildPogoTargets.forEach(target=>{if(target.flash>0)target.flash--;});
@@ -983,6 +1152,7 @@ function updateWildRoom() {
   }
   for (const foe of wildEnemies) {
     if (foe.health<=0) continue;
+    if(isCitadelRoom()){updateCitadelEnemy(foe);continue;}
     if(isDockRoom()){updateDockEnemy(foe);continue;}
     if (foe.flash>0) foe.flash--;
     if (foe.stun>0) foe.stun--;
@@ -1029,15 +1199,17 @@ function updateWildRoom() {
   }
   if(room===31 && wildTicks%240>=130 && wildTicks%240<185 && overlaps(player,wildTrap))hurtPlayer(wildTrap.x+30);
 }
+function spearSteamCost(){return equipment.red==='chaincoil'?3:2;}
+function spearDamage(){return equipment.red==='chaincoil'?4:3;}
 function updateIronSpear() {
   if(spearCooldown>0)spearCooldown--;
   if(spearQueued) {
     if(!altar1Claimed){logMessage='先啟動祭壇 1，才能學會鐵之矛。';logTimer=120;}
     else if(ironSpear.active||spearCooldown>0){logMessage='長矛正在收回，稍等一下。';logTimer=90;}
-    else if(steam<2){logMessage='鐵之矛需要 2 格蒸汽，揮劍命中敵人可補充。';logTimer=150;}
+    else if(steam<spearSteamCost()){logMessage='鐵之矛需要 '+spearSteamCost()+' 格蒸汽，揮劍命中敵人可補充。';logTimer=150;}
     else {
-      steam-=2;spearCooldown=48;
-      Object.assign(ironSpear,{active:true,x:player.facing>0?player.x+player.w:player.x-48,y:player.y+16,vx:player.facing*14,phase:'out',ticks:0});ironSpear.hit.clear();
+      steam-=spearSteamCost();spearCooldown=48;
+      Object.assign(ironSpear,{active:true,x:player.facing>0?player.x+player.w:player.x-48,y:player.y+16,vx:player.facing*14,damage:spearDamage(),phase:'out',ticks:0});ironSpear.hit.clear();
       playSound(520,.14,'triangle',180);
     }
   }
@@ -1054,17 +1226,19 @@ function updateIronSpear() {
   if(room===2 && !weakWall.broken && overlaps(ironSpear,weakWall)){ironSpear.phase='back';ironSpear.ticks=0;return;}
   const strike=(target,damage)=>{
     if(target.health<=0||ironSpear.hit.has(target)||!overlaps(ironSpear,target))return;
-    ironSpear.hit.add(target);for(let i=0;i<3&&target.health>0;i++)damage();
+    ironSpear.hit.add(target);for(let i=0;i<ironSpear.damage&&target.health>0;i++)damage();
   };
   if(room<2||room===4)strike(enemy,()=>damageEnemy(false));
   if(room===1||room===2)strike(drone,()=>damageDrone(false));
   if(inBossRoom()&&bossActive)strike(boss,()=>damageBoss(false));
   if(duelistActive())strike(duelist,()=>damageDuelist(false));
+  if(assistantVulnerable())strike(assistantBoss,()=>damageAssistant(false));
+  if(room===40)for(const trap of assistantTraps){if(trap.health>0&&overlaps(ironSpear,trap))breakAssistantTrap(trap);}
   if(combatFoesHere())for(const foe of branchEnemies)strike(foe,()=>damageBranchEnemy(false,foe));
   if(roamingEnemiesHere())for(const foe of wildEnemies)strike(foe,()=>damageWildEnemy(foe,false));
   const crate=crates[room];
   if(crate.health>0&&!ironSpear.hit.has(crate)&&overlaps(ironSpear,crate)){
-    ironSpear.hit.add(crate);crate.health=Math.max(0,crate.health-3);crate.flash=10;
+    ironSpear.hit.add(crate);crate.health=Math.max(0,crate.health-ironSpear.damage);crate.flash=10;
     if(crate.health===0){crate.dropped=true;dropCoins(crate.x+17,crate.y+10,2);}
   }
   if(ironSpear.ticks>=23||ironSpear.x<-60||ironSpear.x>980){ironSpear.phase='back';ironSpear.ticks=0;}
@@ -1090,6 +1264,154 @@ function damageDuelist(grantsSteam) {
   if(duelist.health>0 && duelist.health<=6 && duelist.phase===1){duelist.phase=2;logMessage='輻射裂痕正在擴散，她的劍變得更快了。';logTimer=180;}
   if(duelist.health<=0){duelist.health=0;duelistDefeated=true;duelist.state='defeated';duelist.y=431;resetIronSpear();money=Math.min(999999,money+35);dockFallPending=!dockEntered;saveProgress();logMessage='她的細劍落下了。主角上前扶住了她。';logTimer=240;playSound(330,.4,'triangle',220);}
 }
+function damageAssistant(grantsSteam){
+  if(!assistantVulnerable())return;
+  const b=assistantBoss;b.health--;b.flash=9;shakeTimer=5;
+  if(grantsSteam)steam=Math.min(3,steam+1);
+  addSparks(b.x+b.w/2,b.y+28,'#d6f3a0');playSound(175,.09,'square',90);
+  if(b.health>0&&b.health<=9&&b.phase===1){b.phase=2;logMessage='助手的核心過載了！齒輪陷阱增加為三枚。';logTimer=170;}
+  if(b.health<=0){
+    b.health=0;b.state='defeated';b.h=66;b.y=419;smithQuestStage=3;
+    assistantTraps.length=0;assistantSpikes.length=0;resetIronSpear();money=Math.min(999999,money+25);
+    saveProgress();logMessage='助手已停止攻擊。獲得 25 枚齒輪幣，回鐵匠處回報任務 1。';logTimer=300;playSound(330,.4,'triangle',220);
+  }
+}
+function resetCitadelProgress(){
+  coworkerRepaired=false;coworkerRepairTimer=0;citadelEntered=false;citadelLiftTarget=null;citadelLiftTick=0;
+  citadelRelays=[false,false,false];citadelSurveyed=false;citadelLoot=Array(6).fill(false);factionTalkCounts=[0,0];citadelCheckpoints.forEach(c=>c.station.activated=false);
+}
+function beginCoworkerRepair(){
+  if(coworkerRepaired){logMessage='女同事：「我已經能走了。到舊泵房的主升降梯集合吧。」';logTimer=220;return;}
+  if(smithQuestStage<4){logMessage='女同事：「我會等你。」先完成鐵匠任務 1，取得修復組件。';logTimer=220;return;}
+  coworkerRepairTimer=120;Object.assign(player,{x:460,y:443,vx:0,vy:0,grounded:true,facing:1});
+  clearStoryInputs();logMessage='主角：「別動。我把損壞的零件換掉。」';logTimer=160;playSound(420,.15,'triangle',660);
+}
+function clearStoryInputs(){
+  keys.clear();jumpQueued=attackQueued=dashQueued=interactQueued=toolQueued=spearQueued=healQueued=false;
+  jumpBuffer=0;attackTimer=0;dashTimer=0;healTimer=0;toolProjectile.active=false;resetIronSpear();
+}
+function updateCoworkerRepair(){
+  coworkerRepairTimer--;
+  if(coworkerRepairTimer%18===0){addSparks(509,453,'#c5e8ab');playSound(680,.05,'triangle',440);}
+  if(coworkerRepairTimer===0){coworkerRepaired=true;saveProgress();logMessage='核心修好了。女同事：「謝謝你……這次，我和你一起走。」';logTimer=280;playSound(440,.35,'triangle',660);}
+}
+function beginCitadelLift(target){
+  if(!coworkerRepaired){logMessage='主升降梯需要兩人操作。先用鐵匠的組件修好女同事。';logTimer=230;return;}
+  citadelLiftTarget=target;citadelLiftTick=0;clearStoryInputs();player.vx=0;player.vy=0;saveProgress();playSound(110,.6,'triangle',165);
+}
+function updateCitadelLift(){
+  if(++citadelLiftTick<144)return;
+  const target=citadelLiftTarget;citadelLiftTarget=null;citadelLiftTick=0;
+  if(target===43){citadelEntered=true;citadelCheckpoints[0].station.activated=true;activeCheckpoint='citadelGate';}
+  changeRoom(target);
+  if(target===39)Object.assign(player,{x:740,y:363,vx:0,vy:0,grounded:true});
+  else Object.assign(player,{x:110,y:443,vx:0,vy:0,grounded:true});
+  invulnerability=90;saveProgress();logMessage=target===43?'區域 5：沉鐘巨城。女同事：「這座城，比想像中還要大……」':'升降梯返回地下熔塢，可再前往沉鐘巨城。';logTimer=280;
+}
+function updateCitadelRoom(){
+  const zone=citadelZones[room-43],lift=zone.platforms.find(p=>p.citadelLift);
+  if(lift){
+    const riding=player.grounded&&Math.abs(player.y+player.h-lift.y)<.01&&player.x+player.w>lift.x&&player.x<lift.x+lift.w;
+    const oldY=lift.y;lift.y+=lift.direction*1.1;if(lift.y<=265||lift.y>=405){lift.y=Math.max(265,Math.min(405,lift.y));lift.direction*=-1;}if(riding)player.y+=lift.y-oldY;
+  }
+  if(!citadelSafeRooms.includes(room)&&zone.layout===3&&wildTicks%210>=135&&wildTicks%210<180&&overlaps(player,{x:550,y:400,w:40,h:85}))hurtPlayer(570,true);
+  for(let i=citadelShots.length-1;i>=0;i--){const shot=citadelShots[i];if(!shot.active||shot.owner.health<=0||--shot.life<=0){citadelShots.splice(i,1);continue;}shot.x+=shot.vx;shot.y+=shot.vy;if(overlaps(player,shot)){shot.active=false;hurtPlayer(shot.x+7);}else if(zone.platforms.some(p=>!(p.hidden>0)&&overlaps(shot,p)))shot.active=false;if(shot.x<-20||shot.x>980||shot.y<-20||shot.y>560)shot.active=false;}
+}
+function updateCitadelPickups(){
+  const station=citadelCheckpoints.find(c=>c.room===room);
+  if(station&&!station.station.activated&&overlaps(player,station.station)){station.station.activated=true;activeCheckpoint=station.id;health=playerMaxHealth();healingGlow();saveProgress();logMessage=station.name+'休息站已啟動，生命已恢復。';logTimer=190;}
+  citadelCaches.forEach((cache,i)=>{if(cache.room===room&&!citadelLoot[i]&&overlaps(player,cache)){citadelLoot[i]=true;money=Math.min(999999,money+cache.reward);steam=3;saveProgress();logMessage='巨城補給：獲得 '+cache.reward+' 枚齒輪幣，蒸汽已補滿。';logTimer=190;}});
+}
+function interactCitadel(){
+  const station=nearbyStation();
+  if(station){health=playerMaxHealth();healingGlow();activeCheckpoint=station.id;saveProgress();logMessage='休息完畢。可按 I 更換裝備，G 傳送。';logTimer=170;return;}
+  const factionNpcIndex=factionNpcs.findIndex(n=>n.room===room&&overlaps(player,{x:n.x-25,y:n.y,w:n.w+50,h:n.h}));
+  if(factionNpcIndex>=0){const npc=factionNpcs[factionNpcIndex];logMessage=npc.lines[factionTalkCounts[factionNpcIndex]%npc.lines.length];factionTalkCounts[factionNpcIndex]++;saveProgress();logTimer=280;return;}
+  if(overlaps(player,exitDoor)){moveCitadel('left');return;}
+  if(overlaps(player,door)){moveCitadel('right');return;}
+  if(citadelNeighbor('up')!==null&&overlaps(player,citadelUpGate)){moveCitadel('up');return;}
+  if(citadelNeighbor('down')!==null&&overlaps(player,citadelDownGate)){moveCitadel('down');return;}
+  const relay=citadelRelayRooms.indexOf(room);
+  if(relay>=0&&overlaps(player,citadelConsole)){
+    if(!citadelRelays[relay]){citadelRelays[relay]=true;steam=3;saveProgress();playSound(330,.3,'triangle',660);}
+    logMessage='巨城配電裝置：'+citadelRelays.filter(Boolean).length+'/3 已啟動。';logTimer=210;return;
+  }
+  if(room===62&&overlaps(player,citadelConsole)){
+    if(!citadelSurveyed){citadelSurveyed=true;money=Math.min(999999,money+60);saveProgress();logMessage='巨鐘觀測台重新亮起！獲得 60 枚齒輪幣，整座巨城的道路已記錄。';playSound(440,.6,'triangle',880);}
+    else logMessage='觀測台已啟動，巨城的岔路都顯示在地圖上。';logTimer=240;return;
+  }
+  if((room===(citadelCheckpoints[1].station.activated?51:43))&&Math.abs(player.x-550)<65){logMessage='女同事：「你還是老樣子，總把自己留在最後……這次我會等你。」';logTimer=240;return;}
+  const notes={46:'集市銘牌：大樓倒塌後，下層居民沿著舊貨運道遷入鐘城。',53:'機庫紀錄：三座配電裝置分別位於東塔、中央繼電室與西井。',58:'檔案碎頁：十年前的崩塌並非只有一棟大樓，地下的鐘也同時停了。'};
+  logMessage=notes[room]||'這座巨城的道路向上下延伸，按 Tab 查看相連區域。';logTimer=240;
+}
+function breakAssistantTrap(trap){
+  if(trap.health<=0)return;
+  trap.health=0;addSparks(trap.cx,trap.cy,'#e7c28c');playSound(540,.06,'triangle',330);
+}
+function spawnAssistantTraps(){
+  const count=assistantBoss.phase===2?3:2;
+  const points=[{x:260,y:451},{x:510,y:392},{x:735,y:451}];
+  for(let i=0;i<count&&assistantTraps.filter(t=>t.health>0).length<6;i++){
+    const point=points[(i+assistantBoss.attackIndex)%points.length];
+    if(assistantTraps.some(t=>t.health>0&&Math.abs(t.cx-point.x)<50&&Math.abs(t.cy-point.y)<50))continue;
+    assistantTraps.push({x:point.x-12,y:point.y-12,w:24,h:24,cx:point.x,cy:point.y,health:1,ticks:0,delay:50,life:210,armed:false});
+  }
+}
+function updateAssistant(){
+  if(!assistantActive())return;
+  const b=assistantBoss;if(b.flash>0)b.flash--;
+  const beat=b.phase===2?11:15;
+  if(b.musicTick%beat===0){const melody=[146.83,174.61,220,196,164.81,220,233.08,196];const note=melody[Math.floor(b.musicTick/beat)%8];playSound(note,.13,'triangle',note);if(b.musicTick%(beat*4)===0)playSound(73.42,.24,'sine',73.42);}
+  b.musicTick++;
+  if(b.state==='idle'){
+    b.direction=player.x+15<b.x+b.w/2?-1:1;
+    if(--b.timer<=0){
+      b.move=['traps','slide','spikes','leap'][b.attackIndex%4];b.attackIndex++;
+      if(b.move==='traps'){b.state='burrow';b.timer=38;b.targetX=Math.max(125,Math.min(770,player.x-18));}
+      else{b.state='warning';b.timer=b.phase===2?38:50;}
+    }
+  }else if(b.state==='burrow'){
+    if(--b.timer<=0){b.x=b.targetX;b.state='eruptionTell';b.timer=42;}
+  }else if(b.state==='eruptionTell'){
+    if(--b.timer<=0){b.state='throw';b.vy=-9.7;b.throwTimer=14;b.y=419;b.direction=player.x<b.x?-1:1;playSound(110,.2,'sawtooth',240);}
+  }else if(b.state==='warning'){
+    if(--b.timer<=0){
+      if(b.move==='slide'){b.state='slide';b.timer=100;b.h=40;b.y=445;}
+      else if(b.move==='spikes'){
+        const center=Math.max(240,Math.min(720,player.x+15));
+        for(let i=0;i<3;i++)assistantSpikes.push({x:center+(i-1)*150-18,y:421,w:36,h:64,ticks:0,delay:48+i*22,life:76+i*22,active:false});
+        b.state='recover';b.timer=125;playSound(90,.22,'sawtooth',50);
+      }else{b.state='leap';b.vy=-11;b.direction=player.x<b.x?-1:1;}
+    }
+  }else if(b.state==='slide'){
+    b.x+=b.direction*(b.phase===2?8.5:7);
+    if(--b.timer<=0||b.x<=85||b.x>=810){b.x=Math.max(85,Math.min(810,b.x));b.h=66;b.y=419;b.state='recover';b.timer=90;}
+  }else if(b.state==='throw'||b.state==='leap'){
+    b.y+=b.vy;b.vy+=.46;b.x+=b.direction*(b.state==='throw'?1.3:3.3);
+    if(b.state==='throw'&&--b.throwTimer===0)spawnAssistantTraps();
+    if(b.y>=419){b.y=419;b.vy=0;b.state='recover';b.timer=90;}
+  }else if(b.state==='recover'){
+    if(--b.timer<=0){
+      if(Math.abs(player.x-b.x)<95){b.state='backroll';b.direction=player.x<b.x?1:-1;b.timer=18;}
+      else{b.state='idle';b.timer=b.phase===2?35:45;}
+    }
+  }else if(b.state==='backroll'){
+    b.x+=b.direction*3;if(--b.timer<=0){b.state='idle';b.timer=45;}
+  }
+  b.x=Math.max(85,Math.min(810,b.x));
+  if(assistantVulnerable()&&overlaps(player,b))hurtPlayer(b.x+b.w/2);
+  for(let i=assistantTraps.length-1;i>=0;i--){
+    const trap=assistantTraps[i];trap.ticks++;
+    if(trap.health<=0||trap.ticks>=trap.life){assistantTraps.splice(i,1);continue;}
+    if(!trap.armed&&trap.ticks>=trap.delay){trap.armed=true;Object.assign(trap,{x:trap.cx-27,y:trap.cy-27,w:54,h:54});}
+    if(trap.armed&&overlaps(player,trap))hurtPlayer(trap.cx);
+  }
+  for(let i=assistantSpikes.length-1;i>=0;i--){
+    const spike=assistantSpikes[i];spike.ticks++;spike.active=spike.ticks>=spike.delay;
+    if(spike.ticks>=spike.life){assistantSpikes.splice(i,1);continue;}
+    if(spike.active&&overlaps(player,spike))hurtPlayer(spike.x+18);
+  }
+}
 function beginDockFall(){
   dockFallTick=0;keys.clear();player.vx=0;player.vy=0;healTimer=0;attackTimer=0;
   jumpQueued=attackQueued=dashQueued=interactQueued=toolQueued=spearQueued=healQueued=false;
@@ -1114,12 +1436,13 @@ function updateDockRoom(){
     if(lift.y<=260||lift.y>=400){lift.y=Math.max(260,Math.min(400,lift.y));lift.direction*=-1;}
     if(riding)player.y+=lift.y-oldY;
   }
-  if(room===37&&wildTicks%210>=135&&wildTicks%210<180&&overlaps(player,dockJet))hurtPlayer(dockJet.x+22);
+  if(room===37&&wildTicks%210>=135&&wildTicks%210<180&&overlaps(player,dockJet))hurtPlayer(dockJet.x+22,true);
+  if(room===41&&wildTicks%210>=135&&wildTicks%210<180&&overlaps(player,coolantJet))hurtPlayer(coolantJet.x+22,true);
 }
 function dockLavaRescue(){
-  if(!isDockRoom()||player.y+player.h<500)return false;
+  if(!(isDockRoom()||isCitadelRoom())||player.y+player.h<500)return false;
   // A single hazard hit returns to the bank; a fall cannot chain into instant death.
-  hurtPlayer(player.x+15);
+  hurtPlayer(player.x+15,true);
   Object.assign(player,{x:70,y:443,vx:0,vy:0,grounded:true});dashTimer=0;resetIronSpear();
   return true;
 }
@@ -1228,11 +1551,11 @@ function healingGlow() {
   healGlowTimer = 36;
   addSparks(player.x + player.w / 2, player.y + player.h / 2, '#a6edc4');
 }
-function hurtPlayer(sourceX) {
+function hurtPlayer(sourceX,environment=false) {
   if (invulnerability > 0 || deathTimer > 0 || respawnTimer > 0 || gameOver || won) return;
   if (healTimer > 0) { healTimer = 0; logMessage = '修復被打斷，蒸汽未消耗。'; logTimer = 120; }
   shakeTimer = 9; addSparks(player.x + player.w / 2, player.y + player.h / 2, '#f3aa6c');
-  health--; invulnerability = equipment.blue === 'fortress' ? 125 : equipment.blue === 'guard' ? 95 : 75; dashTimer = 0; playSound(180, 0.2, 'sawtooth', 75);
+  health--; invulnerability = environment&&equipment.blue==='heatplate'?150:equipment.blue === 'fortress' ? 125 : equipment.blue === 'guard' ? 95 : 75; dashTimer = 0; playSound(180, 0.2, 'sawtooth', 75);
   variableJump = false; player.vy = -6; player.vx = player.x + player.w / 2 < sourceX ? -5 : 5;
   if (health <= 0) {
     resetIronSpear();
@@ -1243,10 +1566,12 @@ function hurtPlayer(sourceX) {
   }
 }
 function update() {
-  if (farewellActive() || reunionActive() || duelIntroActive() || (room === 11 && (familyStage === 6 || familyStage === 7)) || gameOver || won || mapOpen || journalOpen || helpOpen || equipmentOpen || shopOpen || travelOpen || townMenu || paused) return;
+  if (assistantIntroActive() || farewellActive() || reunionActive() || duelIntroActive() || (room === 11 && (familyStage === 6 || familyStage === 7)) || gameOver || won || mapOpen || journalOpen || helpOpen || equipmentOpen || shopOpen || travelOpen || townMenu || paused) return;
   if(room===35&&dockFallPending&&dockFallTick<0)beginDockFall();
   if(dockFallTick>=0){updateDockFall();return;}
   if(dockArrivalActive())return;
+  if(coworkerRepairTimer>0){updateCoworkerRepair();return;}
+  if(citadelLiftTarget!==null){updateCitadelLift();return;}
   if (deathTimer > 0) { if (--deathTimer === 0) gameOver = true; return; }
   if (respawnTimer > 0) { respawnTimer--; return; }
   if (healTimer > 0 && (health >= playerMaxHealth() || steam < 3)) healTimer = 0;
@@ -1327,6 +1652,7 @@ function update() {
   }
   if(roamingEnemiesHere())updateWildRoom();
   if(isDockRoom())updateDockRoom();
+  if(isCitadelRoom())updateCitadelRoom();
   if (room === 27 && bossActive) updateForestBoss();
   if (room === 3 && bossActive) {
     // A short synthesized loop follows the encounter and uses the shared sound toggle.
@@ -1576,6 +1902,8 @@ function update() {
       if (roamingEnemiesHere()) for (const foe of wildEnemies) {
         if ((!hit || pulse) && foe.health>0 && overlaps(toolProjectile,foe)) { damageWildEnemy(foe,false); if(piercer && foe.health>0) damageWildEnemy(foe,false); hit=true; }
       }
+      if(room===40)for(const trap of assistantTraps){if((!hit||pulse)&&trap.health>0&&overlaps(toolProjectile,trap)){breakAssistantTrap(trap);hit=true;}}
+      if((!hit||pulse)&&assistantVulnerable()&&overlaps(toolProjectile,assistantBoss)){damageAssistant(false);if(piercer&&assistantBoss.health>0)damageAssistant(false);hit=true;}
       if((!hit||pulse)&&duelistActive()&&overlaps(toolProjectile,duelist)) {damageDuelist(false);if(piercer&&duelist.health>0)damageDuelist(false);hit=true;}
     if (combatFoesHere()) for (const foe of branchEnemies) {
         if ((!hit || pulse) && foe.health > 0 && overlaps(toolProjectile, foe)) {
@@ -1590,7 +1918,7 @@ function update() {
       }
       if ((!hit || pulse) && room === 0 && overlaps(toolProjectile, target)) { target.hits++; target.flash = 10; hit = true; }
       if (pulse) {
-        for (const shot of [room === 4 ? flowerShot : null, inBossRoom() ? bossShot : null, (room === 1 || room === 2) ? steamShot : null, ...(combatFoesHere() ? branchEnemies.map(foe => foe.shot) : []), ...(roamingEnemiesHere()?wildEnemies.map(foe=>foe.shot):[])]) {
+        for (const shot of [room === 4 ? flowerShot : null, inBossRoom() ? bossShot : null, (room === 1 || room === 2) ? steamShot : null, ...(combatFoesHere() ? branchEnemies.map(foe => foe.shot) : []), ...(roamingEnemiesHere()?wildEnemies.map(foe=>foe.shot):[]),...(isCitadelRoom()?citadelShots:[])]) {
           if (shot && shot.active && overlaps(toolProjectile, shot)) {
             shot.active = false; hit = true; addSparks(shot.x + shot.w / 2, shot.y + shot.h / 2, '#b5f1dd');
           }
@@ -1609,7 +1937,8 @@ function update() {
         coin.y = platform.y - coin.h; coin.vy = 0;
       }
     }
-    if (overlaps(player, coin)) {
+    const coinRange=equipment.yellow==='salvagelens'?{x:player.x-90,y:player.y-90,w:player.w+180,h:player.h+180}:player;
+    if (overlaps(coinRange, coin)) {
       money = Math.min(999999, money + coin.value); coins.splice(i, 1); saveProgress();
       logMessage = '取得 ' + coin.value + ' 枚齒輪幣'; logTimer = 90; playSound(630, .12, 'triangle', 850);
     } else if (coin.y > canvas.height + 50) coins.splice(i, 1);
@@ -1625,7 +1954,7 @@ function update() {
   if (dashTimer > 0) { player.vx = dashFacing * 9; dashTimer--; wallJumpLock = 0; }
   else if (wallJumpLock > 0) wallJumpLock--;
   else {
-    const moveSpeed = (equipment.yellow === 'springboots' ? 3.9 : 3.5) * (equipment.blue === 'fortress' ? .9 : 1);
+    const moveSpeed = (equipment.yellow === 'springboots' ? 3.9 : 3.5) * (equipment.blue === 'fortress' ? .9 : equipment.blue==='heatplate'?.95:1);
     player.vx += (direction * moveSpeed - player.vx) * .25;
   }
   if (player.grounded) coyoteTime = 6;
@@ -1689,6 +2018,9 @@ function update() {
       if (foe.health > 0 && overlaps(hitbox, foe)) { hit = true; damageBranchEnemy(true, foe); }
       if (foe.shot.active && overlaps(hitbox, foe.shot)) { hit = true; foe.shot.active = false; addSparks(foe.shot.x + 6, foe.shot.y + 6, '#b5f1dd'); }
     }
+    if(isCitadelRoom())for(const shot of citadelShots){if(shot.active&&overlaps(hitbox,shot)){shot.active=false;hit=true;addSparks(shot.x+7,shot.y+7,'#c7dca4');}}
+    if(assistantVulnerable()&&overlaps(hitbox,assistantBoss)){damageAssistant(true);hit=true;}
+    if(room===40)for(const trap of assistantTraps){if(trap.health>0&&overlaps(hitbox,trap)){breakAssistantTrap(trap);hit=true;}}
     if(duelistActive()&&overlaps(hitbox,duelist)){damageDuelist(true);hit=true;}
     if (room === 0 && hitbox.x < target.x + target.w && hitbox.x + hitbox.w > target.x && hitbox.y < target.y + target.h && hitbox.y + hitbox.h > target.y) { hit = true; target.hits++; target.flash = 10; }
     if (inBossRoom() && bossActive && overlaps(hitbox, boss)) { hit = true; damageBoss(true); }
@@ -1808,11 +2140,33 @@ function update() {
   if (room === 8 && player.x >= canvas.width - player.w - 1 && direction > 0) {
     changeRoom(7); interactQueued = false; return;
   }
+  if(isDockRoom())dockSideCaches.forEach((cache,i)=>{if(room===cache.room&&!dockSideLoot[i]&&overlaps(player,cache)){dockSideLoot[i]=true;money=Math.min(999999,money+cache.reward);steam=3;saveProgress();logMessage='找到岔路補給箱！獲得 '+cache.reward+' 枚齒輪幣，蒸汽已補滿。';logTimer=220;playSound(440,.25,'triangle',660);}});
+  if(isCitadelRoom())updateCitadelPickups();
   if (interactQueued) {
-    if(room===36&&nearbyStation()?.id==='dock'){
+    if(isCitadelRoom())interactCitadel();
+    else if(room===39&&overlaps(player,citadelMainLift))beginCitadelLift(43);
+    else if(dockSideGates[room]&&overlaps(player,dockSideGates[room]))changeRoom(dockSideGates[room].target);
+    else if(dockSideReturns[room]&&overlaps(player,dockSideReturns[room]))changeRoom(dockSideReturns[room].target);
+    else if(room===41&&overlaps(player,exitDoor))changeRoom(37);
+    else if(room===41&&overlaps(player,door))changeRoom(38);
+    else if(room===42&&overlaps(player,exitDoor))changeRoom(38);
+    else if(room===42&&overlaps(player,door))changeRoom(39);
+    else if(room===36&&overlaps(player,{x:blacksmith.x-25,y:blacksmith.y,w:92,h:54}))talkToBlacksmith();
+    else if(room===39&&overlaps(player,assistantGate)){
+      if(smithQuestStage===0){logMessage='鑄造間的門被鎖住了。先去墜落廢塢找鐵匠，接取任務 1。';logTimer=240;}
+      else changeRoom(40);
+    }
+    else if(room===40&&overlaps(player,exitDoor)){
+      if(assistantActive()){logMessage='先讓助手停下來，鑄造間的門才會打開。';logTimer=180;}
+      else changeRoom(39);
+    }
+    else if(room===40&&overlaps(player,door)){logMessage='右側被熔爐堵住了，從左側返回舊泵房。';logTimer=180;}
+    else if(room===40&&smithQuestStage===3&&Math.abs(player.x-assistantBoss.x)<100){openTownShop({id:'assistant'});townNotice='助手：「謝謝你阻止了我……需要補給嗎？也請替我向師傅報平安。」';}
+    else if(room===36&&smithQuestStage===4&&Math.abs(player.x-635)<35){openTownShop({id:'assistant'});townNotice='助手：「我已經好多了。修理包和蒸汽罐都在這裡。」';}
+    else if(room===36&&nearbyStation()?.id==='dock'){
       if(health<playerMaxHealth())healingGlow();health=playerMaxHealth();activeCheckpoint='dock';saveProgress();logMessage='廢塢休息站：修復完畢，同伴正在燈旁休息。';logTimer=180;
     }
-    else if(room===36&&Math.abs(player.x-505)<85){logMessage=dockShortcut?'主角：「找到回程升降梯了。別急，我扶你過去。」':'女同事：「我會在這裡等你……小心那些熔爐。」';logTimer=240;}
+    else if(room===36&&!citadelEntered&&Math.abs(player.x-505)<85)beginCoworkerRepair();
     else if(room===39&&overlaps(player,{x:dockLever.x-25,y:dockLever.y,w:80,h:55})){
       if(!dockShortcut){dockShortcut=true;saveProgress();playSound(220,.4,'triangle',440);}
       logMessage='回程升降梯已通電！從右側搭乘，或回去找同伴。';logTimer=240;
@@ -2002,18 +2356,120 @@ function drawRobotFragments(spread) {
   part(22, 38, 35, 23, 1.1, () => { ctx.fillStyle = '#292622'; ctx.fillRect(-4, -4, 8, 8); });
 }
 function drawRepairWrench() {
+  const repairFrame=coworkerRepairTimer>0?120-coworkerRepairTimer:HEAL_DURATION-healTimer;
   // A cracked chest plate and a small wrench move together during the channel.
   ctx.strokeStyle = '#35433e'; ctx.lineWidth = 1; ctx.beginPath();
   ctx.moveTo(11, 20); ctx.lineTo(14, 23); ctx.lineTo(12, 26); ctx.lineTo(16, 29); ctx.stroke();
   ctx.save(); ctx.translate(15, 23); ctx.scale(player.facing, 1);
-  ctx.rotate(-.25 + Math.sin((HEAL_DURATION - healTimer) * .3) * .4);
+  ctx.rotate(-.25 + Math.sin(repairFrame * .3) * .4);
   ctx.strokeStyle = '#d5ded1'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath();
   ctx.moveTo(-1, 5); ctx.lineTo(12, -8); ctx.stroke();
   ctx.beginPath(); ctx.arc(14, -10, 4, -2.5, 2.2); ctx.stroke();
   ctx.fillStyle = '#7e9388'; ctx.fillRect(-3, 3, 5, 5);
   ctx.fillStyle = '#f0c879';
-  if (Math.floor((HEAL_DURATION - healTimer) / 6) % 2 === 0) { ctx.fillRect(4, -4, 3, 3); ctx.fillRect(1, -8, 2, 2); }
+  if (Math.floor(repairFrame / 6) % 2 === 0) { ctx.fillRect(4, -4, 3, 3); ctx.fillRect(1, -8, 2, 2); }
   ctx.restore();
+}
+function drawCrow(x,y,flap=0){
+  ctx.save();ctx.translate(x,y);ctx.fillStyle='#182b39';ctx.beginPath();ctx.ellipse(0,0,8,4,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.moveTo(-2,0);ctx.lineTo(-17,-9-Math.sin(flap)*7);ctx.lineTo(-9,4);ctx.moveTo(2,0);ctx.lineTo(17,-9+Math.sin(flap)*7);ctx.lineTo(9,4);ctx.fill();ctx.fillStyle='#becfdd';ctx.fillRect(6,-2,3,2);ctx.fillStyle='#7b9cb4';ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(15,2);ctx.lineTo(9,3);ctx.fill();ctx.restore();
+}
+function drawCitadelEnemyDetails(foe){
+  const x=foe.x,y=foe.y;ctx.strokeStyle='#d4c498';ctx.lineWidth=3;
+  if(foe.type===0){
+    const shieldX=x+17+foe.direction*23;ctx.fillStyle='#4d665b';ctx.fillRect(x+4,y+9,27,25);ctx.fillStyle='#c4b17c';ctx.beginPath();ctx.ellipse(shieldX,y+23,10,20,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle=foe.state==='guard'?'#f5d58b':'#829a78';ctx.stroke();ctx.fillStyle='#5a6f5b';ctx.fillRect(shieldX-4,y+10,8,25);
+    if(foe.state==='guard'){ctx.textAlign='center';ctx.fillStyle='#f3d594';ctx.font='12px sans-serif';ctx.fillText('正面護盾 · 即將衝撞',Math.max(100,Math.min(860,x+17)),y-32);}
+  }else if(foe.type===1){
+    ctx.fillStyle='#8e794d';ctx.fillRect(x+2,y+5,30,34);ctx.fillStyle='#d7cc9b';ctx.beginPath();ctx.arc(x+17,y+18,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#36483c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+17,y+9);ctx.lineTo(x+17,y+18);ctx.lineTo(x+23,y+21);ctx.stroke();ctx.fillStyle='#a0b877';ctx.fillRect(x+12,y-8,10,12);
+  }else{
+    ctx.fillStyle='#7c7896';ctx.beginPath();ctx.moveTo(x+3,y+2);ctx.lineTo(x+31,y+2);ctx.lineTo(x+37,y+31);ctx.lineTo(x-3,y+31);ctx.closePath();ctx.fill();ctx.fillStyle='#b4d493';ctx.beginPath();ctx.arc(x+17,y+20,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#9da6b7';ctx.lineWidth=3;for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(x+17+side*15,y+10);ctx.lineTo(x+17+side*42,y-7+Math.sin(ambientTime*.25)*8);ctx.lineTo(x+17+side*32,y+18);ctx.stroke();}
+  }
+  if(foe.state==='warning'||foe.state==='burst'){
+    ctx.textAlign='center';ctx.fillStyle='#ecce8f';ctx.font='12px sans-serif';ctx.fillText(foe.type===1?'報時三連射':'扇形鳴波',Math.max(100,Math.min(860,x+17)),y-32);ctx.strokeStyle='rgba(214,232,157,.55)';ctx.lineWidth=1;ctx.setLineDash([4,5]);ctx.beginPath();ctx.moveTo(x+17,y+20);ctx.lineTo(foe.targetX,foe.targetY);ctx.stroke();ctx.setLineDash([]);
+  }
+}
+function drawFactionNpc(npc,index){
+  const x=npc.x,y=npc.y;
+  if(index===0){
+    ctx.fillStyle='#70412c';ctx.fillRect(x-5,y+20,48,34);ctx.fillStyle='#aa633b';ctx.fillRect(x+3,y+15,32,30);ctx.fillStyle='#635949';ctx.fillRect(x+5,y,29,22);ctx.fillStyle='#efb36c';ctx.fillRect(x+8,y+7,22,7);
+    ctx.fillStyle='#f1a554';ctx.beginPath();ctx.moveTo(x+6,y);ctx.lineTo(x+12,y-18);ctx.lineTo(x+19,y-6);ctx.lineTo(x+26,y-24);ctx.lineTo(x+33,y);ctx.fill();ctx.fillStyle='#4b4036';ctx.fillRect(x+1,y+50,13,10);ctx.fillRect(x+25,y+50,13,10);
+    ctx.fillStyle='#be8156';ctx.fillRect(x-12,y+28,16,17);ctx.fillRect(x+36,y+22,15,17);
+  }else{
+    ctx.fillStyle='#293e53';ctx.beginPath();ctx.moveTo(x+18,y-8);ctx.lineTo(x-7,y+50);ctx.lineTo(x+11,y+44);ctx.lineTo(x+20,y+54);ctx.lineTo(x+42,y+47);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#91a7ad';ctx.fillRect(x+8,y+5,21,17);ctx.fillStyle='#d0e7df';ctx.fillRect(x+10,y+10,17,4);ctx.fillStyle='#6f91a6';ctx.beginPath();ctx.moveTo(x+29,y+9);ctx.lineTo(x+42,y+19);ctx.lineTo(x+26,y+18);ctx.fill();
+    ctx.strokeStyle='#a8bdc6';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+26,y+29);ctx.lineTo(x+48,y+24);ctx.stroke();
+    for(let i=0;i<3;i++)drawCrow(x+25+Math.sin(ambientTime*.025+i*2)*70,y-45+i*9+Math.cos(ambientTime*.03+i)*12,ambientTime*.18+i);
+  }
+  ctx.textAlign='center';ctx.fillStyle=index?'#c5dbea':'#f1bd83';ctx.font='13px sans-serif';ctx.fillText('E '+npc.name,x+18,y-(index?70:30));
+}
+function drawCitadelBackdrop(){
+  const zone=citadelZones[room-43],district=citadelDistricts[zone.district],faction=citadelFactionIds[room-43];
+  const sky=ctx.createLinearGradient(0,0,0,540);sky.addColorStop(0,district.sky);sky.addColorStop(1,district.floor);ctx.fillStyle=sky;ctx.fillRect(0,0,960,540);
+  for(let layer=0;layer<2;layer++)for(let i=0;i<8;i++){
+    const x=i*145-35+layer*35,top=130+(i*47+zone.district*30)%160-layer*35,w=layer?88:115;ctx.fillStyle=layer?'#203139':'#15242f';ctx.fillRect(x,top,w,485-top);
+    ctx.fillStyle=layer?'#455253':'#2c424c';ctx.beginPath();ctx.moveTo(x-7,top);ctx.lineTo(x+w/2,top-55-(i%2)*20);ctx.lineTo(x+w+7,top);ctx.fill();
+    for(let row=0;row<4;row++)for(let col=0;col<2;col++){ctx.fillStyle=(i+row+col)%3===0?district.light:'#31444a';ctx.fillRect(x+18+col*38,top+25+row*48,12,22);}
+    if(i%3===1){ctx.strokeStyle='#9aa897';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x+w/2,top+27,20,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(x+w/2,top+27);ctx.lineTo(x+w/2+12,top+20);ctx.moveTo(x+w/2,top+27);ctx.lineTo(x+w/2-4,top+12);ctx.stroke();}
+  }
+  ctx.strokeStyle='#81908b';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(0,300);ctx.lineTo(960,300);ctx.stroke();ctx.fillStyle='rgba(177,204,195,.07)';for(let i=0;i<3;i++)ctx.fillRect(0,330+i*42,960,17);
+  for(let i=0;i<2;i++){
+    const x=100+i*705,id=faction==='neutral'?(i?'raven':'flame'):faction,color=citadelFactions[id].color;
+    ctx.fillStyle=id==='flame'?'#713e2d':'#30465c';ctx.beginPath();ctx.moveTo(x,135);ctx.lineTo(x+58,135);ctx.lineTo(x+58,235);ctx.lineTo(x+28,220);ctx.lineTo(x,244);ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
+    if(id==='flame'){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x+15,197);ctx.lineTo(x+21,164);ctx.lineTo(x+32,179);ctx.lineTo(x+42,159);ctx.lineTo(x+46,197);ctx.closePath();ctx.fill();}
+    else drawCrow(x+29,185,0);
+  }
+  if(faction==='flame'){ctx.fillStyle='#c67c47';for(let i=0;i<16;i++)ctx.fillRect((i*73+ambientTime*.25)%960,480-(i*51+ambientTime*.6)%300,2,3);}
+  if(faction==='raven'){ctx.strokeStyle='rgba(187,213,230,.18)';ctx.lineWidth=1;for(let i=0;i<30;i++){const x=(i*43+ambientTime*.15)%960,y=(i*37+ambientTime*2)%485;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-4,y+12);ctx.stroke();}for(let i=0;i<3;i++)drawCrow(240+i*190+Math.sin(ambientTime*.01+i)*35,250+i*20,ambientTime*.15+i);}
+  if(zone.district===2){ctx.strokeStyle='rgba(144,183,153,.22)';ctx.lineWidth=6;for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(i*230,345,130,Math.PI,0);ctx.stroke();}}
+  if(zone.district===3){ctx.strokeStyle='rgba(180,158,199,.2)';ctx.lineWidth=12;ctx.beginPath();ctx.arc(480,330,170,0,Math.PI*2);ctx.stroke();}
+  ctx.fillStyle='#304944';ctx.fillRect(0,505,960,35);ctx.fillStyle='#7ba58c';for(let x=0;x<960;x+=16)ctx.fillRect(x,503+Math.sin(x*.03+ambientTime*.05)*2,16,3);
+}
+function drawCitadelActors(){
+  const zone=citadelZones[room-43],faction=citadelFactions[citadelFactionIds[room-43]];
+  for(const shot of citadelShots){if(!shot.active)continue;ctx.fillStyle='#d3e9a3';ctx.strokeStyle='#92b0b3';ctx.lineWidth=2;if(shot.kind==='chime'){ctx.beginPath();ctx.arc(shot.x+7,shot.y+7,7,0,Math.PI*2);ctx.stroke();}else{ctx.save();ctx.translate(shot.x+7,shot.y+7);ctx.rotate(ambientTime*.1);ctx.fillRect(-6,-6,12,12);ctx.restore();}}
+  ctx.textAlign='left';ctx.fillStyle=faction.color;ctx.font='13px sans-serif';ctx.fillText(faction.name+' · '+citadelDistricts[zone.district].name,24,125);
+  const gate=(box,label,color='#acbdae')=>{ctx.fillStyle='#273c3d';ctx.fillRect(box.x,box.y,box.w,box.h);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.strokeRect(box.x,box.y,box.w,box.h);ctx.textAlign='center';ctx.fillStyle=color;ctx.font='12px sans-serif';ctx.fillText(label,Math.max(80,Math.min(875,box.x+box.w/2)),box.y-12);};
+  if(citadelNeighbor('left')!==null||room===43)gate({x:5,y:405,w:48,h:80},room===43?'E 升降梯回熔塢':'E 左行');
+  if(citadelNeighbor('right')!==null)gate({x:907,y:405,w:46,h:80},'E 右行');
+  const up=citadelNeighbor('up'),down=citadelNeighbor('down');
+  if(up!==null)gate(citadelUpGate,'E 上行 · '+citadelZones[up-43].name,'#a7cfe1');
+  if(down!==null)gate(citadelDownGate,'E 下行 · '+citadelZones[down-43].name,'#a7cfe1');
+  for(const platform of zone.platforms)if(platform.citadelLift){ctx.strokeStyle='#9eaca4';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(platform.x+15,0);ctx.lineTo(platform.x+15,platform.y);ctx.moveTo(platform.x+platform.w-15,0);ctx.lineTo(platform.x+platform.w-15,platform.y);ctx.stroke();}
+  const station=citadelCheckpoints.find(c=>c.room===room);
+  if(station){const s=station.station;ctx.fillStyle='#516b61';ctx.fillRect(s.x,s.y,s.w,s.h);ctx.fillStyle=s.activated?'#b9e8cd':'#a79a70';ctx.fillRect(s.x+7,s.y+11,18,22);ctx.textAlign='center';ctx.fillStyle='#e7dfbd';ctx.font='13px sans-serif';ctx.fillText(s.activated?'E 休息 · G 傳送':'休息站',s.x+16,s.y-12);}
+  if(room===(citadelCheckpoints[1].station.activated?51:43)){drawDockCompanion(550,431,true);ctx.textAlign='center';ctx.fillStyle='#dfc6c2';ctx.font='12px sans-serif';ctx.fillText('E 女同事 · 已修復',550,415);}
+  factionNpcs.forEach((n,i)=>{if(n.room===room)drawFactionNpc(n,i);});
+  const relay=citadelRelayRooms.indexOf(room);
+  if(relay>=0||room===62){const active=relay>=0?citadelRelays[relay]:citadelSurveyed;ctx.fillStyle='#596a62';ctx.fillRect(citadelConsole.x,citadelConsole.y,citadelConsole.w,citadelConsole.h);ctx.fillStyle=active?'#cced9a':'#c09559';ctx.fillRect(citadelConsole.x+7,citadelConsole.y+10,21,20);ctx.textAlign='center';ctx.font='13px sans-serif';ctx.fillStyle='#e5dfb8';ctx.fillText(active?'已啟動':room===62?'E 啟動觀測台':'E 配電裝置',citadelConsole.x+17,citadelConsole.y-14);}
+  citadelCaches.forEach((cache,i)=>{if(cache.room!==room)return;ctx.fillStyle=citadelLoot[i]?'#53675c':'#a89765';ctx.fillRect(cache.x,cache.y+5,cache.w,25);ctx.fillStyle='#d2dfb5';ctx.fillRect(cache.x+10,cache.y+10,6,10);ctx.textAlign='center';ctx.font='12px sans-serif';ctx.fillText(citadelLoot[i]?'補給已領取':'巨城補給',cache.x+13,cache.y-8);});
+  if(!citadelSafeRooms.includes(room)&&zone.layout===3){const active=wildTicks%210;ctx.strokeStyle='#d5c28a';ctx.lineWidth=2;if(active>=100&&active<135)ctx.strokeRect(550,400,40,85);if(active>=135&&active<180){ctx.fillStyle='rgba(180,224,164,.65)';ctx.fillRect(550,400,40,85);}}
+}
+function drawCitadelMap(){
+  ctx.fillStyle='rgba(14,23,29,.98)';ctx.fillRect(0,0,960,540);ctx.textAlign='center';ctx.fillStyle='#e3d7b0';ctx.font='bold 25px sans-serif';ctx.fillText('區域 5 · 沉鐘巨城',480,42);
+  const known=id=>visitedRooms[id]||citadelSurveyed||factionTalkCounts[1]>0;
+  const point=id=>({x:25+((id-43)%5)*185,y:92+Math.floor((id-43)/5)*90});
+  ctx.lineWidth=2;
+  for(const [a,b] of citadelEdges){if(!known(a)||!known(b))continue;const p=point(a),q=point(b);ctx.strokeStyle=visitedRooms[a]&&visitedRooms[b]?'#95a995':'#485e69';ctx.beginPath();ctx.moveTo(p.x+82,p.y+29);ctx.lineTo(q.x+82,q.y+29);ctx.stroke();}
+  citadelZones.forEach((zone,i)=>{
+    const id=43+i;if(!known(id))return;const p=point(id),faction=citadelFactions[citadelFactionIds[i]],visited=visitedRooms[id];ctx.fillStyle=room===id?'#5e6957':visited?'#263d41':'#1b2b36';ctx.fillRect(p.x,p.y,164,62);ctx.strokeStyle=faction.color;ctx.lineWidth=room===id?3:1;ctx.strokeRect(p.x,p.y,164,62);ctx.fillStyle=visited?'#e4ddbe':'#849da5';ctx.font='14px sans-serif';ctx.fillText(zone.name,p.x+82,p.y+23);ctx.font='11px sans-serif';const relay=citadelRelayRooms.indexOf(id),station=citadelCheckpoints.find(c=>c.room===id);ctx.fillText(station?(station.station.activated?'休息傳送站':'休息站'):relay>=0?(citadelRelays[relay]?'配電已啟動':'配電裝置'):id===62?'巨鐘觀測台':faction.name,p.x+82,p.y+47);
+  });
+  ctx.fillStyle='#d5c69e';ctx.font='14px sans-serif';ctx.fillText('探索 '+citadelZones.filter((_,i)=>visitedRooms[43+i]).length+'/20 · 配電 '+citadelRelays.filter(Boolean).length+'/3 · 橘框：火焰派　藍框：烏鴉派',480,479);
+  ctx.fillStyle='#aebdb9';ctx.fillText(factionTalkCounts[1]>0?'烏鴉帶回未探索道路；暗色房間仍需親自前往。':'烏鴉派能讓烏鴉帶回未探索的道路。',480,505);ctx.fillText('Tab 關閉地圖 · J 查看派系與巨城紀錄',480,527);
+}
+function drawCitadelJournal(){
+  ctx.fillStyle='rgba(16,24,30,.98)';ctx.fillRect(0,0,960,540);ctx.textAlign='center';ctx.fillStyle='#e6d7ad';ctx.font='bold 25px sans-serif';ctx.fillText('沉鐘巨城 · 派系與旅程',480,68);
+  ctx.font='18px sans-serif';ctx.fillStyle='#ebb27f';ctx.fillText('火焰派：脾氣暴躁，據守爐街與配電塔。',480,135);ctx.fillStyle='#c0d6e7';ctx.fillText('烏鴉派：友善冷靜，能操縱烏鴉。',480,182);
+  ctx.fillStyle='#d3cbb6';ctx.fillText('兩派爭鬥多年，鐘城留下了燒痕與斷裂的旗幟。',480,230);ctx.font='16px sans-serif';ctx.fillText('焰鑄在發條集市，霧羽在舊城休息所。靠近按 E 交談。',480,283);
+  ctx.fillText('啟動東部配電塔、中央繼電室、西部動力井，抵達巨鐘觀測台。',480,337);ctx.fillStyle='#cce1b4';ctx.fillText('配電進度：'+citadelRelays.filter(Boolean).length+'/3 · '+(citadelSurveyed?'觀測台已啟動':'觀測台尚未啟動'),480,384);
+  ctx.fillStyle='#aebdb9';ctx.font='14px sans-serif';ctx.fillText('女同事已修復；三座休息站可存檔、更換裝備與傳送。',480,444);ctx.fillText('按 J / Esc 關閉',480,497);
+}
+function drawCitadelLift(){
+  ctx.fillStyle='#14222c';ctx.fillRect(0,0,960,540);ctx.strokeStyle='#61776e';ctx.lineWidth=12;
+  for(let i=0;i<6;i++){const y=((i*145+(citadelLiftTarget===43?-1:1)*citadelLiftTick*6)%870+870)%870-160;ctx.strokeRect(240,y,480,95);}
+  const cabinY=235+Math.sin(citadelLiftTick*.04)*3;ctx.fillStyle='#3e5551';ctx.fillRect(350,cabinY-45,260,145);ctx.strokeStyle='#c3b184';ctx.lineWidth=5;ctx.strokeRect(350,cabinY-45,260,145);
+  ctx.strokeStyle='#8da092';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(400,0);ctx.lineTo(400,cabinY-45);ctx.moveTo(560,0);ctx.lineTo(560,cabinY-45);ctx.stroke();
+  const x=440,y=cabinY+35;ctx.fillStyle='#62776c';ctx.fillRect(x-12,y,26,36);ctx.fillStyle='#384d42';ctx.beginPath();ctx.moveTo(x-15,y+10);ctx.lineTo(x-28,y+44);ctx.lineTo(x+4,y+37);ctx.closePath();ctx.fill();ctx.fillStyle='#a9b9a5';ctx.fillRect(x-10,y-14,24,17);ctx.fillStyle='#d4bd83';ctx.beginPath();ctx.moveTo(x-26,y-14);ctx.lineTo(x,y-31);ctx.lineTo(x+27,y-14);ctx.closePath();ctx.fill();ctx.fillStyle='#c4e7b4';ctx.fillRect(x+5,y-9,6,4);drawDockCompanion(525,cabinY+20,true);
+  ctx.textAlign='center';ctx.fillStyle='#e5d2a5';ctx.font='23px sans-serif';ctx.fillText(citadelLiftTarget===43?'兩人一同前往沉鐘巨城……':'升降梯返回地下熔塢……',480,425);ctx.font='15px sans-serif';ctx.fillStyle='#b2c9c4';ctx.fillText('修好的核心，在升降梯裡發出平穩的低鳴。',480,470);
+  if(paused)ctx.fillText('已暫停 · Esc 繼續',480,505);
 }
 function drawDockBackdrop(){
   const bg=ctx.createLinearGradient(0,0,0,540);bg.addColorStop(0,'#151b23');bg.addColorStop(.6,'#34272b');bg.addColorStop(1,'#8c422d');ctx.fillStyle=bg;ctx.fillRect(0,0,960,540);
@@ -2037,6 +2493,9 @@ function drawDockBackdrop(){
     ctx.fillStyle='rgba(236,105,42,.13)';ctx.fillRect(0,445,960,55);
   }
   for(let i=0;i<22;i++){const x=(i*83+ambientTime*.18)%960,y=490-(i*59+ambientTime*.35)%370;ctx.fillStyle=i%3?'#bb7844':'#ffcb72';ctx.fillRect(x,y,2,3);}
+  if(room===40){ctx.fillStyle='#383b31';ctx.fillRect(350,185,260,290);ctx.strokeStyle='#8d825b';ctx.lineWidth=9;ctx.strokeRect(350,185,260,290);ctx.fillStyle='#1b2921';ctx.beginPath();ctx.arc(480,310,85,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#738357';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle='rgba(166,208,95,.15)';ctx.beginPath();ctx.arc(480,310,68,0,Math.PI*2);ctx.fill();}
+  if(room===41){ctx.fillStyle='rgba(41,115,139,.24)';ctx.fillRect(0,110,960,375);ctx.strokeStyle='#6a9d9e';ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(40,240);ctx.lineTo(890,240);ctx.lineTo(890,470);ctx.stroke();ctx.fillStyle='#4d9caa';ctx.fillRect(290,502,90,38);}
+  if(room===42){ctx.fillStyle='rgba(129,117,78,.32)';for(let i=0;i<7;i++){ctx.fillRect(30+i*139,410-(i%3)*33,70,75+(i%3)*33);ctx.strokeStyle='#9c8a60';ctx.lineWidth=2;ctx.strokeRect(30+i*139,410-(i%3)*33,70,75+(i%3)*33);}}
 }
 function drawDockCompanion(x,y,falling=false){
   ctx.save();ctx.translate(x,y);ctx.fillStyle='#d6c8b5';ctx.beginPath();ctx.moveTo(-12,13);ctx.lineTo(-22,40);ctx.lineTo(-10,36);ctx.lineTo(3,44);ctx.lineTo(15,35);ctx.lineTo(10,13);ctx.closePath();ctx.fill();
@@ -2045,12 +2504,87 @@ function drawDockCompanion(x,y,falling=false){
   ctx.strokeStyle='#bc986b';ctx.lineWidth=3;ctx.beginPath();ctx.arc(-10,4,5,0,Math.PI*2);ctx.stroke();
   ctx.fillStyle='#3d4547';ctx.fillRect(-9,37,7,falling?14:6);ctx.fillRect(3,37,7,falling?14:6);ctx.restore();
 }
+function drawRecoveredAssistant(x,y){
+  ctx.save();ctx.translate(x,y);ctx.fillStyle='#465759';ctx.beginPath();ctx.ellipse(0,28,18,15,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#789d9c';ctx.fillRect(-10,19,20,19);
+  ctx.fillStyle='#a7b3a8';ctx.fillRect(-12,0,24,19);ctx.beginPath();ctx.ellipse(0,0,12,4,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2b4545';ctx.beginPath();ctx.arc(0,9,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e1af67';ctx.beginPath();ctx.arc(0,9,5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#65776f';ctx.fillRect(13,22,12,10);ctx.fillStyle='#c5c8b7';ctx.beginPath();ctx.moveTo(24,20);ctx.lineTo(36,27);ctx.lineTo(24,34);ctx.closePath();ctx.fill();ctx.strokeStyle='#a5ad95';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-16,23);ctx.lineTo(-25,32);ctx.stroke();
+  for(const wheelX of [-11,11]){ctx.fillStyle='#293b39';ctx.beginPath();ctx.arc(wheelX,41,8,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#98a493';ctx.lineWidth=2;ctx.stroke();}ctx.restore();
+}
+function drawBlacksmith(){
+  const x=blacksmith.x,y=blacksmith.y;
+  ctx.fillStyle='#46352e';ctx.fillRect(x+48,y-42,77,96);ctx.fillStyle='#b45a2e';ctx.fillRect(x+59,y-25,56,52);
+  ctx.fillStyle='#ecb45e';for(let i=0;i<4;i++)ctx.fillRect(x+65+i*11,y-7+Math.sin(ambientTime*.11+i)*6,6,27);
+  ctx.fillStyle='#5f716e';ctx.fillRect(x+4,y+15,33,29);ctx.fillStyle='#91694b';ctx.fillRect(x+9,y+23,25,24);
+  ctx.fillStyle='#aeb7a6';ctx.fillRect(x+9,y-2,25,19);ctx.fillStyle='#394c49';ctx.fillRect(x+10,y+5,23,7);ctx.fillStyle='#e1c885';ctx.fillRect(x+17,y+6,9,4);
+  ctx.fillStyle='#806b50';ctx.fillRect(x+3,y-6,37,6);ctx.fillStyle='#475451';ctx.fillRect(x+6,y+44,10,10);ctx.fillRect(x+26,y+44,10,10);
+  ctx.strokeStyle='#c1a77f';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+35,y+23);ctx.lineTo(x+50,y+7);ctx.stroke();ctx.fillStyle='#8c9b91';ctx.fillRect(x+40,y-1,23,14);
+  ctx.fillStyle='#697871';ctx.fillRect(x+53,y+33,42,10);ctx.fillRect(x+65,y+43,15,11);
+  ctx.textAlign='center';ctx.font='14px sans-serif';ctx.fillStyle='#f0ce97';ctx.fillText(smithQuestStage===0?'E 鐵匠 · 任務 1':smithQuestStage===3?'E 回報任務 1':'E 與鐵匠交談',x+20,y-17);
+  if(smithQuestStage===4){drawRecoveredAssistant(635,438);ctx.fillStyle='#d2dfbd';ctx.font='12px sans-serif';ctx.fillText('E 助手補給店',635,423);}
+}
+function drawAssistantBoss(){
+  const b=assistantBoss;
+  ctx.fillStyle='#27292d';ctx.fillRect(25,405,40,80);ctx.strokeStyle=assistantActive()?'#9c7356':'#b8bc9a';ctx.lineWidth=3;ctx.strokeRect(25,405,40,80);
+  ctx.textAlign='left';ctx.fillStyle='#dbc7a3';ctx.font='13px sans-serif';ctx.fillText(assistantActive()?'戰鬥中封鎖':'E 返回舊泵房',25,392);
+  if(assistantActive())for(let y=412;y<483;y+=15){ctx.beginPath();ctx.moveTo(27,y);ctx.lineTo(63,y+12);ctx.stroke();}
+  for(const trap of assistantTraps){
+    if(trap.health<=0)continue;
+    const radius=trap.armed?27:12;ctx.save();ctx.translate(trap.cx,trap.cy);ctx.rotate(ambientTime*.04);
+    ctx.fillStyle=trap.armed?'#ae925a':'#6b7564';ctx.beginPath();
+    for(let i=0;i<20;i++){const angle=i*Math.PI/10,r=i%2?radius*.65:radius;const x=Math.cos(angle)*r,y=Math.sin(angle)*r;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.closePath();ctx.fill();
+    ctx.fillStyle='#c6ef94';ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();ctx.restore();
+    if(!trap.armed){ctx.strokeStyle='#e3b471';ctx.lineWidth=2;ctx.beginPath();ctx.arc(trap.cx,trap.cy,17,-Math.PI/2,-Math.PI/2+Math.PI*2*trap.ticks/trap.delay);ctx.stroke();}
+  }
+  for(const spike of assistantSpikes){
+    if(spike.active){ctx.fillStyle='#b7c4a1';for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(spike.x+i*12,485);ctx.lineTo(spike.x+i*12+6,421+(i%2)*11);ctx.lineTo(spike.x+i*12+12,485);ctx.fill();}}
+    else{ctx.strokeStyle='#e8ba79';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(spike.x+18,481,25,5,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#dca76a';for(let i=0;i<3;i++)ctx.fillRect(spike.x+i*13,465-Math.sin(ambientTime*.2+i)*4,3,3);}
+  }
+  if(smithQuestStage>=4)return;
+  if(b.state==='burrow'||b.state==='eruptionTell'){
+    ctx.strokeStyle='#e3bb7b';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(b.state==='eruptionTell'?b.targetX+33:b.x+33,480,49,8,0,0,Math.PI*2);ctx.stroke();
+    ctx.textAlign='center';ctx.fillStyle='#f2cc8f';ctx.font='15px sans-serif';ctx.fillText(b.state==='eruptionTell'?'鑽地突襲！':'助手潛入地底……',b.x+33,445);return;
+  }
+  const defeated=smithQuestStage>=3,y=b.y+(defeated?23:0),h=defeated?40:b.h;
+  ctx.save();ctx.translate(b.x+33,y);ctx.scale(b.direction,1);
+  ctx.fillStyle='rgba(175,229,99,.12)';ctx.beginPath();ctx.ellipse(0,h/2,47,h/2+12,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#44594e';ctx.beginPath();ctx.ellipse(0,h*.57,29,Math.max(13,h*.3),0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=b.flash?'#f5edc9':'#789083';ctx.fillRect(-14,1,29,21);ctx.beginPath();ctx.ellipse(.5,1,14.5,5,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#293e39';ctx.beginPath();ctx.arc(0,11,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#efad54';ctx.beginPath();ctx.arc(0,11,6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fcdf9c';ctx.fillRect(-2,7,3,4);
+  ctx.fillStyle='#526950';ctx.fillRect(-34,18,15,Math.max(15,h-33));ctx.fillStyle='#b2d17a';ctx.fillRect(-30,23,5,Math.max(8,h-46));
+  ctx.fillStyle='#778d80';ctx.fillRect(-15,25,29,Math.max(9,h-42));ctx.strokeStyle='#c5e591';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-5,28);ctx.lineTo(4,33);ctx.lineTo(-3,h-14);ctx.stroke();
+  ctx.strokeStyle='#aab7a3';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-25,27);ctx.lineTo(-40,h-17);ctx.stroke();ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-40,h-17);ctx.lineTo(-47,h-22);ctx.moveTo(-40,h-17);ctx.lineTo(-46,h-9);ctx.stroke();
+  ctx.fillStyle='#8c9c8e';ctx.fillRect(18,24,23,15);ctx.fillStyle='#d0c5a4';ctx.beginPath();ctx.moveTo(39,17);ctx.lineTo(72,31);ctx.lineTo(39,45);ctx.closePath();ctx.fill();ctx.strokeStyle='#6d7b6b';ctx.lineWidth=2;for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(43+i*7,20+i*3);ctx.lineTo(43+i*7,42-i*3);ctx.stroke();}
+  for(const wheelX of [-16,16]){ctx.fillStyle='#293a32';ctx.beginPath();ctx.arc(wheelX,h-7,10,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#a3a98a';ctx.lineWidth=3;ctx.stroke();ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(wheelX-6,h-7);ctx.lineTo(wheelX+6,h-7);ctx.stroke();}ctx.restore();
+  ctx.textAlign='center';ctx.font='14px sans-serif';ctx.fillStyle='#efd09c';
+  if(defeated)ctx.fillText('助手的核心已穩定 · 靠近按 E 購買補給',480,240);
+  else if(b.state==='warning'){ctx.fillText({slide:'鑽臂滑行！跳躍閃避',spikes:'地刺連擊！留意地面',leap:'機械騰躍！'}[b.move],Math.max(160,Math.min(800,b.x+33)),b.y-22);}
+}
+function drawAssistantIntro(){
+  ctx.fillStyle='rgba(19,24,25,.96)';ctx.fillRect(85,335,790,175);ctx.strokeStyle='#c6ad76';ctx.lineWidth=2;ctx.strokeRect(85,335,790,175);
+  ctx.textAlign='center';ctx.fillStyle='#e9d28f';ctx.font='bold 22px sans-serif';ctx.fillText('任務 1 · 被感染的助手',480,375);
+  ctx.fillStyle='#e7e6cf';ctx.font='18px sans-serif';ctx.fillText(assistantIntroLines[assistantIntroIndex],480,428);ctx.font='14px sans-serif';ctx.fillText('按 E 繼續',480,483);
+}
+function drawAssistantHealth(){
+  ctx.textAlign='center';ctx.fillStyle='#e7d4a1';ctx.font='bold 15px sans-serif';ctx.fillText(assistantBoss.phase===2?'被感染的助手 · 鑽爐核心過載':'被感染的助手 · 失控鑽爐工',480,115);
+  ctx.fillStyle='#3b4135';ctx.fillRect(300,122,360,14);ctx.fillStyle='#b5c67c';ctx.fillRect(303,125,354*assistantBoss.health/assistantBoss.maxHealth,8);
+}
+function drawSmithJournal(){
+  ctx.fillStyle='rgba(18,23,25,.98)';ctx.fillRect(0,0,960,540);ctx.textAlign='center';ctx.fillStyle='#efd09a';ctx.font='bold 27px sans-serif';ctx.fillText('地下熔塢 · 任務紀錄',480,78);
+  ctx.strokeStyle='#a18a65';ctx.strokeRect(110,116,740,300);ctx.fillStyle='#e2d7af';ctx.font='bold 20px sans-serif';ctx.fillText('任務 1：尋找被感染的助手',480,156);
+  ctx.font='17px sans-serif';ctx.fillStyle='#c2d59f';ctx.fillText(smithQuestText(),480,205);
+  const lines=smithQuestStage===0?['委託人：墜落廢塢右側的鐵匠','靠近按 E，接取尋找助手的委託。']:smithQuestStage<3?['線索：螺帽與鑽痕通向舊泵房高處。','目的地：封閉鑄造間。阻止助手的失控鑽臂。','齒輪陷阱可用齒輪劍或鐵之矛清除。']:smithQuestStage===3?['助手已停止攻擊。','返回墜落廢塢，靠近鐵匠按 E 回報。']:['助手已回到鐵匠身邊休養。','已領取 50 枚齒輪幣與身體修復。'];
+  ctx.fillStyle='#d2cbb9';ctx.font='17px sans-serif';lines.forEach((line,i)=>ctx.fillText(line,480,260+i*42));
+  ctx.fillStyle='#c6b694';ctx.font='15px sans-serif';ctx.fillText('任務進度會自動儲存 · 按 J / Esc 關閉',480,480);
+}
 function drawDockActors(){
+  if(room===40){drawAssistantBoss();return;}
   if(room===36){
-    ctx.fillStyle='#80654c';ctx.fillRect(465,479,95,6);drawDockCompanion(505,438);
+    drawBlacksmith();
+    ctx.fillStyle='#80654c';ctx.fillRect(465,479,95,6);if(!citadelEntered)drawDockCompanion(505,coworkerRepaired?431:438,coworkerRepaired);
     ctx.fillStyle='#f7bf68';ctx.fillRect(561,360,5,125);ctx.fillStyle='#dd9a4c';ctx.fillRect(552,358,23,30);
     ctx.fillStyle='rgba(255,192,106,.08)';ctx.beginPath();ctx.arc(564,373,88,0,Math.PI*2);ctx.fill();
-    ctx.textAlign='center';ctx.fillStyle='#ecd1b3';ctx.font='13px sans-serif';ctx.fillText('E 與女同事交談',505,422);
+    ctx.textAlign='center';ctx.fillStyle='#ecd1b3';ctx.font='13px sans-serif';if(!citadelEntered)ctx.fillText(coworkerRepairTimer>0?'正在更換核心零件……':coworkerRepaired?'E 女同事 · 已修復':smithQuestStage===4?'E 修復女同事':'E 與女同事交談',505,410);
+    if(coworkerRepairTimer>0){ctx.fillStyle='#43594b';ctx.fillRect(460,390,90,5);ctx.fillStyle='#c9e8a5';ctx.fillRect(460,390,90*(1-coworkerRepairTimer/120),5);}
     ctx.fillStyle='#4d5150';ctx.fillRect(dockCheckpoint.x,443,32,42);ctx.fillStyle='#b4e3c3';ctx.fillRect(dockCheckpoint.x+7,451,18,20);
     ctx.fillStyle='#ded4b5';ctx.fillText('E 休息 · G 傳送',dockCheckpoint.x+16,425);
     ctx.fillStyle='#66594f';for(let i=0;i<7;i++)ctx.fillRect(20+i*10,420+(i%3)*15,15,65);
@@ -2063,8 +2597,20 @@ function drawDockActors(){
   }
   for(const platform of roomPlatforms[room])if(platform.dockLift){ctx.strokeStyle='#a99070';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(platform.x+12,0);ctx.lineTo(platform.x+12,platform.y);ctx.moveTo(platform.x+platform.w-12,0);ctx.lineTo(platform.x+platform.w-12,platform.y);ctx.stroke();ctx.fillStyle='#e5ce9c';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('吊鏈升降台',platform.x+platform.w/2,platform.y+32);}
   if(room===39){ctx.fillStyle='#5b665a';ctx.fillRect(830,452,40,33);ctx.strokeStyle=dockShortcut?'#c4e5a0':'#d7a26d';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(850,461);ctx.lineTo(dockShortcut?866:835,430);ctx.stroke();ctx.textAlign='center';ctx.fillStyle='#ebce9f';ctx.font='13px sans-serif';ctx.fillText(dockShortcut?'回程梯已通電':'E 啟動供電拉桿',840,415);}
+  if(room===39){
+    ctx.fillStyle='#3f5653';ctx.fillRect(citadelMainLift.x,citadelMainLift.y,citadelMainLift.w,citadelMainLift.h);ctx.strokeStyle=coworkerRepaired?'#bbe4c9':'#847e67';ctx.lineWidth=3;ctx.strokeRect(citadelMainLift.x,citadelMainLift.y,citadelMainLift.w,citadelMainLift.h);ctx.textAlign='center';ctx.fillStyle='#d7e8cd';ctx.font='12px sans-serif';ctx.fillText(coworkerRepaired?'E 主升降梯 · 第 5 區':'主升降梯 · 需修好同伴',citadelMainLift.x+27,citadelMainLift.y-12);
+    ctx.fillStyle='#4c4c42';ctx.fillRect(assistantGate.x,assistantGate.y,assistantGate.w,assistantGate.h);ctx.strokeStyle=smithQuestStage>0?'#d8d39a':'#826b51';ctx.lineWidth=3;ctx.strokeRect(assistantGate.x,assistantGate.y,assistantGate.w,assistantGate.h);
+    ctx.textAlign='center';ctx.fillStyle='#e8cd9d';ctx.font='13px sans-serif';ctx.fillText(smithQuestStage>0?'E 封閉鑄造間 · 任務 1':'鑄造間 · 找鐵匠取得通行權',assistantGate.x+24,assistantGate.y-13);
+  }
+  for(const [routes,entry] of [[dockSideGates,dockSideGates[room]],[dockSideReturns,dockSideReturns[room]]])if(entry){
+    ctx.fillStyle='#334b4b';ctx.fillRect(entry.x,entry.y,entry.w,entry.h);ctx.strokeStyle=routes===dockSideGates?'#93c6bf':'#b2c5a4';ctx.lineWidth=2;ctx.strokeRect(entry.x,entry.y,entry.w,entry.h);
+    ctx.textAlign='center';ctx.fillStyle='#cae8d6';ctx.font='12px sans-serif';ctx.fillText('E 岔路 · '+dockZones[entry.target-36].name,entry.x+entry.w/2,entry.y-12);
+  }
+  if(room===41){const cycle=wildTicks%210;ctx.fillStyle='#4b7f84';ctx.fillRect(coolantJet.x-5,478,55,7);if(cycle>=100&&cycle<135){ctx.strokeStyle='#b1e4dc';ctx.lineWidth=2;ctx.strokeRect(coolantJet.x,coolantJet.y,coolantJet.w,coolantJet.h);}if(cycle>=135&&cycle<180){ctx.fillStyle='rgba(153,223,226,.65)';ctx.fillRect(coolantJet.x,coolantJet.y,coolantJet.w,coolantJet.h);}}
+  dockSideCaches.forEach((cache,i)=>{if(cache.room!==room)return;ctx.fillStyle=dockSideLoot[i]?'#4c5e51':'#b4975d';ctx.fillRect(cache.x,cache.y+5,cache.w,cache.h-5);ctx.strokeStyle='#b7d9bd';ctx.lineWidth=2;ctx.strokeRect(cache.x,cache.y+5,cache.w,cache.h-5);ctx.fillStyle=dockSideLoot[i]?'#8ca38d':'#e0edb0';ctx.fillRect(cache.x+10,cache.y+11,6,10);ctx.textAlign='center';ctx.font='12px sans-serif';ctx.fillText(dockSideLoot[i]?'已領取':'岔路補給',cache.x+13,cache.y-8);});
+  if(smithQuestStage>0&&smithQuestStage<3&&room>=37&&room<=39){ctx.fillStyle='#d0ba86';for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(160+i*175,478,4,0,Math.PI*2);ctx.fill();}ctx.textAlign='center';ctx.font='12px sans-serif';ctx.fillText('助手留下的螺帽 →',445,472);}
   if(room>36){ctx.strokeStyle='#ad8a67';ctx.lineWidth=2;ctx.strokeRect(5,405,48,80);ctx.textAlign='left';ctx.fillStyle='#e8cfaa';ctx.font='13px sans-serif';ctx.fillText('E 返回',5,395);}
-  ctx.strokeStyle='#b99b78';ctx.lineWidth=2;ctx.strokeRect(907,405,46,80);ctx.textAlign='right';ctx.fillStyle='#ead4ae';ctx.font='13px sans-serif';ctx.fillText(room===39?'E 回程升降梯':'E 前往下一區',952,395);
+  ctx.strokeStyle='#b99b78';ctx.lineWidth=2;ctx.strokeRect(907,405,46,80);ctx.textAlign='right';ctx.fillStyle='#ead4ae';ctx.font='13px sans-serif';ctx.fillText(room===41?'E 返回升降井':room===42?'E 前往舊泵房':room===39?'E 回程升降梯':'E 前往下一區',952,395);
 }
 function drawDockArrival(){
   ctx.fillStyle='rgba(19,22,27,.96)';ctx.fillRect(85,335,790,175);ctx.strokeStyle='#c09367';ctx.lineWidth=2;ctx.strokeRect(85,335,790,175);
@@ -2072,12 +2618,17 @@ function drawDockArrival(){
   ctx.fillStyle='#e7ded0';ctx.font='18px sans-serif';ctx.fillText(dockArrivalLines[dockArrivalStage-1],480,428);ctx.font='14px sans-serif';ctx.fillText('按 E 繼續',480,483);
 }
 function drawDockMap(){
-  ctx.fillStyle='rgba(17,20,26,.97)';ctx.fillRect(0,0,960,540);ctx.textAlign='center';ctx.fillStyle='#e9c79b';ctx.font='bold 26px sans-serif';ctx.fillText('區域 4 · 地下熔塢',480,76);
-  const points=[{x:70,y:160},{x:310,y:160},{x:550,y:275},{x:310,y:370}];
-  ctx.strokeStyle='#ad8461';ctx.lineWidth=3;
-  for(let i=0;i<3;i++)if(visitedRooms[36+i]&&visitedRooms[37+i]){ctx.beginPath();ctx.moveTo(points[i].x+90,points[i].y+35);ctx.lineTo(points[i+1].x+90,points[i+1].y+35);ctx.stroke();}
-  points.forEach((point,i)=>{if(!visitedRooms[36+i])return;ctx.fillStyle=room===36+i?'#75503c':'#33343b';ctx.fillRect(point.x,point.y,180,70);ctx.strokeStyle='#c69a6a';ctx.strokeRect(point.x,point.y,180,70);ctx.fillStyle='#efdab9';ctx.font='16px sans-serif';ctx.fillText(dockZones[i].name,point.x+90,point.y+28);ctx.font='12px sans-serif';ctx.fillText(i===0?'同伴 · 休息傳送站':i===3?(dockShortcut?'回程捷徑已開啟':'回程升降梯供電'):'已探索',point.x+90,point.y+52);});
-  ctx.fillStyle='#c8b79d';ctx.font='14px sans-serif';ctx.fillText('坍塌處無法攀回；舊泵房的升降梯通往故人決鬥場。',480,487);ctx.fillText('Tab 關閉',480,517);
+  ctx.fillStyle='rgba(17,20,26,.97)';ctx.fillRect(0,0,960,540);ctx.textAlign='center';ctx.fillStyle='#e9c79b';ctx.font='bold 26px sans-serif';ctx.fillText('區域 4 · 地下熔塢',480,66);
+  const points=[{room:36,x:60,y:140},{room:37,x:290,y:140},{room:38,x:565,y:245},{room:39,x:290,y:350},{room:40,x:680,y:365},{room:41,x:560,y:135},{room:42,x:65,y:345}];
+  const visible=id=>visitedRooms[id]||(id===40&&smithQuestStage>0);
+  for(const [from,to] of [[36,37],[37,38],[38,39],[39,40],[37,41],[41,38],[38,42],[42,39]]){
+    if(!visible(from)||!visible(to))continue;const a=points.find(p=>p.room===from),b=points.find(p=>p.room===to);ctx.strokeStyle=from>40||to>40?'#79b8ac':'#ad8461';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(a.x+90,a.y+35);ctx.lineTo(b.x+90,b.y+35);ctx.stroke();
+  }
+  for(const point of points){
+    if(!visible(point.room))continue;const id=point.room;ctx.fillStyle=room===id?'#75503c':'#33343b';ctx.fillRect(point.x,point.y,180,70);ctx.strokeStyle=id>40?'#8cbbb0':'#c69a6a';ctx.strokeRect(point.x,point.y,180,70);ctx.fillStyle='#efdab9';ctx.font='16px sans-serif';ctx.fillText(dockZones[id-36].name,point.x+90,point.y+28);ctx.font='12px sans-serif';
+    const detail=id===36?'鐵匠 · 同伴 · 傳送站':id===39?(dockShortcut?'回程捷徑已開啟':'回程梯 · 鑄造間入口'):id===40?(smithQuestStage>=3?'助手已停止攻擊':'任務 1 · 區域 Boss'):id>40?(dockSideLoot[id-41]?'補給已領取':'岔路 · 可繞回主線'):'已探索';ctx.fillText(detail,point.x+90,point.y+52);
+  }
+  ctx.fillStyle='#c8b79d';ctx.font='14px sans-serif';ctx.fillText(smithQuestStage>0?smithQuestText():'先找廢塢的鐵匠交談，岔路可繞回主線。',480,477);ctx.fillText('J 任務紀錄 · Tab 關閉地圖',480,517);
 }
 function drawDockFall(){
   const t=dockFallTick;ctx.textAlign='center';
@@ -2148,16 +2699,17 @@ function drawWildActors() {
     const shot=foe.shot;
     if(shot.active){ctx.fillStyle='#c5f48b';ctx.fillRect(shot.x,shot.y,shot.w,shot.h);ctx.strokeStyle='#7fa962';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(shot.x+8-shot.vx*3,shot.y+4);ctx.lineTo(shot.x+8,shot.y+4);ctx.stroke();}
     if(foe.health<=0)continue;
-    const spec=(isDockRoom()?dockEnemyTypes:wildEnemyTypes)[foe.type];ctx.fillStyle='rgba(170,237,104,.15)';ctx.beginPath();ctx.arc(foe.x+17,foe.y+20,27,0,Math.PI*2);ctx.fill();
+    const spec=(isCitadelRoom()?citadelEnemyTypes:isDockRoom()?dockEnemyTypes:wildEnemyTypes)[foe.type];ctx.fillStyle='rgba(170,237,104,.15)';ctx.beginPath();ctx.arc(foe.x+17,foe.y+20,27,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=foe.flash?'#f4f5b6':spec.color;
     ctx.beginPath();ctx.moveTo(foe.x+5,foe.y+31);ctx.lineTo(foe.x+8,foe.y+9);ctx.lineTo(foe.x+17,foe.y);ctx.lineTo(foe.x+27,foe.y+10);ctx.lineTo(foe.x+31,foe.y+31);ctx.closePath();ctx.fill();
     ctx.fillStyle='#293f36';ctx.fillRect(foe.x+8,foe.y+13,18,9);ctx.fillRect(foe.x+6,foe.y+31,7,9);ctx.fillRect(foe.x+23,foe.y+31,7,9);
     ctx.fillStyle='#ceff89';ctx.fillRect(foe.x+(foe.direction>0?20:10),foe.y+15,5,4);
     ctx.strokeStyle='#b3ef79';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(foe.x+18,foe.y+22);ctx.lineTo(foe.x+14,foe.y+27);ctx.lineTo(foe.x+21,foe.y+30);ctx.stroke();
-    if(!isDockRoom()&&foe.type===0){ctx.strokeStyle='#d8d9af';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(foe.x+17+foe.direction*13,foe.y+25);ctx.lineTo(foe.x+17+foe.direction*34,foe.y+7);ctx.stroke();}
-    if(!isDockRoom()&&foe.type===1){ctx.strokeStyle='#b7c89a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(foe.x+17+foe.direction*21,foe.y+22,14,-1.4,1.4);ctx.stroke();}
-    if(!isDockRoom()&&foe.type===2){ctx.fillStyle='rgba(202,221,173,.6)';ctx.beginPath();ctx.ellipse(foe.x-2,foe.y+5,17,5,Math.sin(ambientTime*.4)*.5,0,Math.PI*2);ctx.ellipse(foe.x+36,foe.y+5,17,5,-Math.sin(ambientTime*.4)*.5,0,Math.PI*2);ctx.fill();}
-    if(isDockRoom()){
+    if(!industrialFoesHere()&&foe.type===0){ctx.strokeStyle='#d8d9af';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(foe.x+17+foe.direction*13,foe.y+25);ctx.lineTo(foe.x+17+foe.direction*34,foe.y+7);ctx.stroke();}
+    if(!industrialFoesHere()&&foe.type===1){ctx.strokeStyle='#b7c89a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(foe.x+17+foe.direction*21,foe.y+22,14,-1.4,1.4);ctx.stroke();}
+    if(!industrialFoesHere()&&foe.type===2){ctx.fillStyle='rgba(202,221,173,.6)';ctx.beginPath();ctx.ellipse(foe.x-2,foe.y+5,17,5,Math.sin(ambientTime*.4)*.5,0,Math.PI*2);ctx.ellipse(foe.x+36,foe.y+5,17,5,-Math.sin(ambientTime*.4)*.5,0,Math.PI*2);ctx.fill();}
+    if(isCitadelRoom()){drawCitadelEnemyDetails(foe);}
+    else if(isDockRoom()){
       if(foe.type===0){
         ctx.fillStyle='#684737';ctx.fillRect(foe.x+2,foe.y+9,31,23);ctx.strokeStyle='#ad9474';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(foe.x+17,foe.y+25);ctx.lineTo(foe.x+17+foe.direction*27,foe.y+(foe.state==='warning'?-13:30));ctx.stroke();ctx.fillStyle='#df9d58';ctx.fillRect(foe.x+5+foe.direction*27,foe.y+(foe.state==='warning'?-23:20),25,20);
       }else if(foe.type===1){
@@ -2177,8 +2729,8 @@ function drawWildActors() {
     if(foe.state!=='warning' && Math.abs(player.x-foe.x)<180){ctx.textAlign='center';ctx.fillStyle='#cfe69b';ctx.font='11px sans-serif';ctx.fillText(spec.name,foe.x+17,foe.y-17);}
     if(foe.state==='warning'){
       ctx.textAlign='center';ctx.fillStyle='#f1d692';ctx.font='bold 18px sans-serif';ctx.fillText('！',foe.x+17,foe.y-17);
-      if(!isDockRoom()&&foe.type===1){ctx.strokeStyle='rgba(198,240,135,.45)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(foe.x+17,foe.y+20);ctx.lineTo(foe.targetX,foe.targetY);ctx.stroke();}
-      if(!isDockRoom()&&foe.type===2){ctx.strokeStyle='#a7cc80';ctx.strokeRect(foe.targetX-20,foe.targetY-12,40,32);}
+      if(!industrialFoesHere()&&foe.type===1){ctx.strokeStyle='rgba(198,240,135,.45)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(foe.x+17,foe.y+20);ctx.lineTo(foe.targetX,foe.targetY);ctx.stroke();}
+      if(!industrialFoesHere()&&foe.type===2){ctx.strokeStyle='#a7cc80';ctx.strokeRect(foe.targetX-20,foe.targetY-12,40,32);}
     }
   }
   if(room===29){
@@ -2352,6 +2904,7 @@ function draw() {
   }
   if(isWildRoom()) drawWildBackdrop();
   if(isDockRoom())drawDockBackdrop();
+  if(isCitadelRoom())drawCitadelBackdrop();
   for (const p of roomPlatforms[room]) {
     if (p.hidden > 0) {
       ctx.strokeStyle = 'rgba(201, 174, 121, .25)'; ctx.lineWidth = 1; ctx.strokeRect(p.x, p.y, p.w, p.h);
@@ -2369,6 +2922,7 @@ function draw() {
   }
   if(roamingEnemiesHere())drawWildActors();
   if(isDockRoom())drawDockActors();
+  if(isCitadelRoom())drawCitadelActors();
   // Amber light warns before the steam jet starts.
   if (room < 2) {
   ctx.fillStyle = '#3d352c'; ctx.fillRect(vent.x, vent.y - 7, vent.w, 7);
@@ -2559,7 +3113,7 @@ function draw() {
     drawGear(gear.x + 11, gear.y + 11, 8, ambientTime * .015);
   }
   const currentDoor = room === 0 ? door : exitDoor;
-  if (room !== 9 && !isDockRoom()) {
+  if (room !== 9 && !isDockRoom() && !isCitadelRoom()) {
   ctx.fillStyle = '#302c27'; ctx.fillRect(currentDoor.x + 5, currentDoor.y, 50, 80);
   ctx.strokeStyle = room === 0 && !coreCollected ? '#72563d' : '#b6d9c3'; ctx.lineWidth = 4; ctx.strokeRect(currentDoor.x + 7, currentDoor.y + 2, 46, 78);
   ctx.fillStyle = '#ead5ae'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
@@ -2856,20 +3410,20 @@ function draw() {
     ctx.fillStyle = '#a98957'; ctx.beginPath(); ctx.moveTo(15, -10); ctx.lineTo(1, 4); ctx.lineTo(15, 1); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#c2a16a'; ctx.fillRect(-6, 4, 42, 3);
     ctx.fillStyle = '#57452f'; ctx.fillRect(13, -9, 4, 3);
-    if (healTimer > 0) drawRepairWrench();
+    if (healTimer > 0||coworkerRepairTimer>0) drawRepairWrench();
     ctx.restore();
   }
   ctx.globalAlpha = 1;
   ctx.restore();
-  if(isDockRoom()){ctx.fillStyle='rgba(15,19,25,.9)';ctx.fillRect(0,0,960,110);}
-  ctx.fillStyle = health === 1 && Math.floor(ambientTime / 20) % 2 === 0 ? '#ff9c7d' : '#ead5ae'; ctx.font = '16px sans-serif'; ctx.textAlign = 'left'; ctx.fillText((isDockRoom()?'區域 4・'+dockZones[room-36].name:isWildRoom() ? '區域 3・'+wildRoomName() : room === 27 ? '水果森林・果核王房間' : isForestRoom() ? '水果森林・' + forestNames[room - 12] : ['鍋爐室', '機械控制室', '升降機井', '蒸汽守衛房間', '廢棄溫室', '空中跑酷', '鏽蝕管道', '齒輪礦道', '失落工坊', '鐘樓鎮・墜落處', '鐘樓鎮', '小孩的家'][room]) + '   生命  ' + '♥ '.repeat(health) + '♡ '.repeat(Math.max(0, playerMaxHealth() - health)), 24, 32);
+  if(isDockRoom()||isCitadelRoom()){ctx.fillStyle='rgba(15,19,25,.9)';ctx.fillRect(0,0,960,110);}
+  ctx.fillStyle = health === 1 && Math.floor(ambientTime / 20) % 2 === 0 ? '#ff9c7d' : '#ead5ae'; ctx.font = '16px sans-serif'; ctx.textAlign = 'left'; ctx.fillText((isCitadelRoom()?'區域 5・'+citadelZones[room-43].name:isDockRoom()?'區域 4・'+dockZones[room-36].name:isWildRoom() ? '區域 3・'+wildRoomName() : room === 27 ? '水果森林・果核王房間' : isForestRoom() ? '水果森林・' + forestNames[room - 12] : ['鍋爐室', '機械控制室', '升降機井', '蒸汽守衛房間', '廢棄溫室', '空中跑酷', '鏽蝕管道', '齒輪礦道', '失落工坊', '鐘樓鎮・墜落處', '鐘樓鎮', '小孩的家'][room]) + '   生命  ' + '♥ '.repeat(health) + '♡ '.repeat(Math.max(0, playerMaxHealth() - health)), 24, 32);
   ctx.fillStyle = '#ead5ae'; ctx.font = '14px sans-serif'; ctx.fillText(postFall && !importantGear1 ? '衝刺：損壞' : '蒸汽衝刺', 24, 57);
   ctx.textAlign = 'right'; ctx.fillText('記憶齒輪 ' + memoryGears.filter(gear => gear.collected).length + ' / ' + memoryGears.length, 936, 57); ctx.textAlign = 'left';
-  if(altar1Claimed){ctx.fillStyle=steam>=2?'#d8efb2':'#9caa91';ctx.font='13px sans-serif';ctx.fillText('V 鐵之矛 · 蒸汽 2',490,57);ctx.fillStyle='#ead5ae';ctx.font='14px sans-serif';}
+  if(altar1Claimed){ctx.fillStyle=steam>=spearSteamCost()?'#d8efb2':'#9caa91';ctx.font='13px sans-serif';ctx.fillText('V 鐵之矛 · 蒸汽 '+spearSteamCost(),490,57);ctx.fillStyle='#ead5ae';ctx.font='14px sans-serif';}
   ctx.fillText('修復蒸汽 ' + '● '.repeat(steam) + '○ '.repeat(3 - steam) + (steam === 3 ? ' Q 修復' : ''), 220, 57);
   ctx.textAlign = 'right'; ctx.fillStyle = '#e7b596'; ctx.fillText(postFall ? '工具：損壞' : 'F ' + equipmentOptions.red.find(item => item.id === equipment.red).name + ' ' + toolAmmo + '/4' + (equipment.red === 'piercer' ? '（耗 2）' : ''), 936, 81); ctx.textAlign = 'left';
   ctx.fillStyle = '#e9c594';
-  const objective = isDockRoom()?(room===36?'目標：確認同伴平安，探索地下熔塢':dockShortcut?'目標：返回同伴身邊，或搭升降梯回到上層':'目標：穿過熔爐，啟動舊泵房的回程升降梯'):isWildRoom() ? (room===35?(duelistDefeated?'目標：確認女同事的狀況':'目標：阻止受輻射感染的女同事'):room===34?'目標：下劈齒輪反彈，抵達高處終點':room===33?(wildGauntletCleared?'三波車輪戰完成':'車輪戰：第 '+gauntletWave+' / 3 波'):room===30?'目標：跳躍後按 Shift 衝過斷風峽口':'目標：穿越原野，抵達獵者營地') : room === 27 ? (bossActive ? '目標：擊敗果核機械王' : '目標：返回森林深處') : isForestRoom() ? '區域 2：水果森林（' + (room - 11) + ' / 10）' : room === 11 ? (familyStage === 8 ? '目標：向家人道謝，繼續探索鐘樓鎮' : '目標：與小孩的父母交談') : room === 10 ? (familyStage >= 8 ? '目標：到右側高處，和小孩前往水果森林' : '目標：參觀鐘樓鎮，前往右側小孩的家') : room === 9 ? '目標：和小孩交談，從右側前往鐘樓鎮' : room === 0
+  const objective = isCitadelRoom()?(citadelSurveyed?'觀測台已啟動 · 繼續探索巨城':room===62?'目標：啟動巨鐘觀測台':'配電裝置 '+citadelRelays.filter(Boolean).length+'/3 · 探索沉鐘巨城'):isDockRoom()?(room===41?'岔路：避開冷卻噴流，尋找高處補給，兩側可回主線':room===42?'岔路：探索廢料倉庫，尋找補給，右側通往舊泵房':room===40?(smithQuestStage===4?'任務 1 已完成 · 助手在鐵匠身旁':smithQuestStage>=3?'目標：返回廢塢，向鐵匠回報任務 1':'目標：阻止被感染的助手'):smithQuestStage>0&&smithQuestStage<4?smithQuestText():room===36?'目標：確認同伴平安，探索地下熔塢':dockShortcut?'目標：返回同伴身邊，或搭升降梯回到上層':'目標：穿過熔爐，啟動舊泵房的回程升降梯'):isWildRoom() ? (room===35?(duelistDefeated?'目標：確認女同事的狀況':'目標：阻止受輻射感染的女同事'):room===34?'目標：下劈齒輪反彈，抵達高處終點':room===33?(wildGauntletCleared?'三波車輪戰完成':'車輪戰：第 '+gauntletWave+' / 3 波'):room===30?'目標：跳躍後按 Shift 衝過斷風峽口':'目標：穿越原野，抵達獵者營地') : room === 27 ? (bossActive ? '目標：擊敗果核機械王' : '目標：返回森林深處') : isForestRoom() ? '區域 2：水果森林（' + (room - 11) + ' / 10）' : room === 11 ? (familyStage === 8 ? '目標：向家人道謝，繼續探索鐘樓鎮' : '目標：與小孩的父母交談') : room === 10 ? (familyStage >= 8 ? '目標：到右側高處，和小孩前往水果森林' : '目標：參觀鐘樓鎮，前往右側小孩的家') : room === 9 ? '目標：和小孩交談，從右側前往鐘樓鎮' : room === 0
     ? (coreCollected ? '目標：前往右側大門，按 E 進入控制室' : '目標：前往高處，取得動力核心')
     : room === 1 ? (reactorPowered ? '目標：按 E 前往升降機井' : enemy.health > 0 ? '目標：擊敗守衛（留意衝刺警示）' : !controlSwitch.active ? '目標：到平台上啟動蒸汽開關' : '目標：按 E 啟動控制台') : room === 2 ? '目標：登上井頂，按 E 進入守衛房間' : room === 4 ? '目標：登上溫室高處，查看地表' : room === 5 ? (courseFinished ? '試煉完成：按 T 再次挑戰' : '目標：穿越平台，抵達右上方終點') : room >= 6 && room <= 8 ? '目標：探索支線並避開蒸汽機關' : (!bossActive && bossDefeated ? '目標：到右側按 E 前往廢棄溫室' : '目標：擊敗蒸汽守衛');
   ctx.fillText(objective, 24, 81);
@@ -2888,7 +3442,7 @@ function draw() {
   }
   if (roomTitleTimer > 0 && bossIntroTimer === 0 && bossVictoryTimer === 0 && !mapOpen && !journalOpen && !helpOpen && !equipmentOpen && !shopOpen && !travelOpen && !paused) {
     ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(18, 23, 21, .75)'; ctx.fillRect(350, 108, 260, 44);
-    ctx.fillStyle = '#e6d4ad'; ctx.font = 'bold 20px sans-serif'; ctx.fillText(isDockRoom()?dockZones[room-36].name:isWildRoom() ? wildRoomName() : room === 27 ? '果核王房間' : isForestRoom() ? forestNames[room - 12] : ['鍋爐室', '機械控制室', '升降機井', '蒸汽守衛房間', '廢棄溫室', '空中跑酷', '鏽蝕管道', '齒輪礦道', '失落工坊', '鐘樓鎮・墜落處', '鐘樓鎮', '小孩的家'][room], 480, 137);
+    ctx.fillStyle = '#e6d4ad'; ctx.font = 'bold 20px sans-serif'; ctx.fillText(isCitadelRoom()?citadelZones[room-43].name:isDockRoom()?dockZones[room-36].name:isWildRoom() ? wildRoomName() : room === 27 ? '果核王房間' : isForestRoom() ? forestNames[room - 12] : ['鍋爐室', '機械控制室', '升降機井', '蒸汽守衛房間', '廢棄溫室', '空中跑酷', '鏽蝕管道', '齒輪礦道', '失落工坊', '鐘樓鎮・墜落處', '鐘樓鎮', '小孩的家'][room], 480, 137);
     ctx.textAlign = 'left'; ctx.font = '14px sans-serif';
   }
   ctx.textAlign = 'right'; ctx.fillStyle = storageAvailable ? '#b4d3bb' : '#e8aa81';
@@ -2929,7 +3483,7 @@ function draw() {
       '靠近家人按 E 交談。'
     ];
     ctx.fillStyle = 'rgba(20, 25, 23, .8)'; ctx.fillRect(165, 509, 630, 25);
-    ctx.fillStyle = '#d6dec4'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(isDockRoom()?'熔漿不能停留；觀察爐口預警，搭乘吊鏈平台前進。':isWildRoom() ? (room===34?'S + 滑鼠左鍵：下劈反彈；T 重試。':'原野與獵徑的敵人已被輻射感染，留意出招警示。') : room === 27 ? '擊敗果核機械王後可以返回森林。' : isForestRoom() ? '小孩：「小心水果機械！按 E 從兩側出口前往其他區域。」' : tutorialTips[room], 480, 527);
+    ctx.fillStyle = '#d6dec4'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(isCitadelRoom()?'Tab 查看 20 個場景與岔路；三座配電裝置可啟動觀測台。':isDockRoom()?(room===40?'潛地時無法命中；齒輪陷阱可用劍或鐵之矛清除。':room===41?'留意冷卻噴流預警，兩側出口通回主線。':room===42?'探索高處補給；兩端出口可以繞回主線。':'熔漿不能停留；觀察爐口預警，搭乘吊鏈平台前進。'):isWildRoom() ? (room===34?'S + 滑鼠左鍵：下劈反彈；T 重試。':'原野與獵徑的敵人已被輻射感染，留意出招警示。') : room === 27 ? '擊敗果核機械王後可以返回森林。' : isForestRoom() ? '小孩：「小心水果機械！按 E 從兩側出口前往其他區域。」' : tutorialTips[room], 480, 527);
   }
   if (logTimer > 0 && !gameOver && !won) {
     ctx.fillStyle = 'rgba(25, 28, 27, .9)'; ctx.fillRect(100, 470, 760, 48);
@@ -2968,6 +3522,8 @@ function draw() {
     ctx.fillStyle = '#b9cdb7'; ctx.font = '14px sans-serif'; ctx.fillText('按 E 繼續（' + reunionStage + ' / ' + reunionLines.length + '）', 480, 480);
   }
   if(dockArrivalActive())drawDockArrival();
+  if(assistantIntroActive())drawAssistantIntro();
+  if(assistantActive())drawAssistantHealth();
   if(duelIntroActive()) {
     ctx.fillStyle='rgba(23,24,29,.95)';ctx.fillRect(95,345,770,165);ctx.strokeStyle='#c6a1a9';ctx.lineWidth=2;ctx.strokeRect(95,345,770,165);
     ctx.textAlign='center';ctx.fillStyle='#ead6c0';ctx.font='bold 20px sans-serif';ctx.fillText('故人相逢',480,382);
@@ -2978,7 +3534,7 @@ function draw() {
     ctx.textAlign='center';ctx.fillStyle='#e7d2cb';ctx.font='bold 15px sans-serif';ctx.fillText(duelist.phase===2?'昔日女同事 · 核心失控':'昔日女同事 · 染疫細劍使',480,115);
     ctx.fillStyle='#3e353c';ctx.fillRect(300,122,360,14);ctx.fillStyle='#b58c9b';ctx.fillRect(303,125,354*duelist.health/duelist.maxHealth,8);
   }
-  if (mapOpen && !isForestRoom() && room !== 27 && !isWildRoom() && !isDockRoom()) {
+  if (mapOpen && !isForestRoom() && room !== 27 && !isWildRoom() && !isDockRoom() && !isCitadelRoom()) {
     ctx.fillStyle = 'rgba(15, 19, 19, .97)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.textAlign = 'center'; ctx.fillStyle = '#e8d5aa'; ctx.font = 'bold 26px sans-serif'; ctx.fillText('機械城探索地圖', 480, 65);
     ctx.font = '14px sans-serif'; ctx.fillStyle = '#a8a997'; ctx.fillText('踏入新區域後，地圖會自動記錄路線', 480, 93);
@@ -3076,18 +3632,20 @@ function draw() {
   }
   if(mapOpen && isWildRoom()) drawWildMap();
   if(mapOpen && isDockRoom())drawDockMap();
+  if(mapOpen&&isCitadelRoom())drawCitadelMap();
   if (travelOpen) {
     ctx.fillStyle = 'rgba(15, 18, 17, .96)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.textAlign = 'center'; ctx.fillStyle = '#eed7aa'; ctx.font = 'bold 28px sans-serif'; ctx.fillText('休息站傳送', 480, 85);
     ctx.fillStyle = '#b8d8c6'; ctx.font = '16px sans-serif'; ctx.fillText('選擇已啟動的休息站 · G / Esc 關閉', 480, 115);
     travelDestinations.forEach((destination, i) => {
-      const y = 125 + i * 56, active = destination.station.activated;
+      if(Math.floor(i/6)!==travelPage)return;
+      const y = 125 + (i%6) * 56, active = destination.station.activated;
       ctx.fillStyle = '#303731'; ctx.fillRect(220, y, 520, 50);
       ctx.strokeStyle = active ? '#91c2a8' : '#615e52'; ctx.lineWidth = 1; ctx.strokeRect(220, y, 520, 50);
       ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = active ? '#e6dfbd' : '#817f74';
-      ctx.fillText((i + 1) + '　' + destination.name + '　' + (active ? (destination.room === room ? '目前位置' : '可傳送') : '尚未啟動'), 480, y + 33);
+      ctx.fillText(((i+1)%10) + '　' + destination.name + '　' + (active ? (destination.room === room ? '目前位置' : '可傳送') : '尚未啟動'), 480, y + 33);
     });
-    ctx.font = '15px sans-serif'; ctx.fillStyle = '#dfc797'; ctx.fillText(travelNotice || '點選地點或按 1–7；傳送後重生點會更新', 480, 532);
+    ctx.font = '15px sans-serif'; ctx.fillStyle = '#dfc797'; ctx.fillText(travelNotice || 'Tab 換頁（'+(travelPage+1)+'/2）· 數字 1–9 / 0 傳送 · G 關閉', 480, 532);
 
   }
   if (shopOpen) {
@@ -3108,7 +3666,7 @@ function draw() {
     ctx.fillStyle = '#aebbaa'; ctx.fillText('按 Esc 關閉；到休息站按 I 更換裝備', 480, 450);
   }
   if (townMenu) {
-    const title = {general: '齒輪雜貨店', clothes: '縫時服飾店', claw: '星星抓娃娃屋'}[townMenu];
+    const title = {general: '齒輪雜貨店', clothes: '縫時服飾店', claw: '星星抓娃娃屋',assistant:'助手補給店'}[townMenu];
     ctx.fillStyle = 'rgba(15, 18, 17, .97)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.textAlign = 'center'; ctx.fillStyle = '#eed7aa'; ctx.font = 'bold 26px sans-serif'; ctx.fillText(title, 480, 75);
     ctx.font = '16px sans-serif'; ctx.fillStyle = '#e4bf72'; ctx.fillText('齒輪幣：' + money, 480, 105);
@@ -3118,22 +3676,26 @@ function draw() {
       ctx.fillStyle = '#f7d69d'; ctx.fillRect(280 + (ambientTime % 120) / 120 * 400 - 3, 134, 6, 30);
       ctx.fillStyle = '#d9d9c5'; ctx.fillText('光標進入綠色區域時，選擇想抓的娃娃', 480, 190);
     } else {
-      ctx.fillStyle = '#d9d9c5'; ctx.fillText(townMenu === 'general' ? '修理包與蒸汽罐會立即使用。' : '選擇披風後立刻換穿；保留斗笠和破損造型。', 480, 170);
+      ctx.fillStyle = '#d9d9c5'; ctx.fillText(townMenu==='assistant'&&assistantShopPage==='gear'?'裝備為永久解鎖，請到休息站按 I 更換。':townMenu === 'general'||townMenu==='assistant' ? '修理包與蒸汽罐會立即使用。' : '選擇披風後立刻換穿；保留斗笠和破損造型。', 480, 170);
     }
-    for (let i = 0; i < 5; i++) {
+    const assistantGearPage=townMenu==='assistant'&&assistantShopPage==='gear';
+    if(townMenu==='assistant')for(let i=0;i<2;i++){const selected=(assistantShopPage==='gear')===(i===1);ctx.fillStyle=selected?'#526453':'#303c35';ctx.fillRect(220+i*260,184,260,34);ctx.strokeStyle='#9dac80';ctx.strokeRect(220+i*260,184,260,34);ctx.fillStyle='#e1d7b3';ctx.font='15px sans-serif';ctx.fillText(i?'新裝備':'補給品',350+i*260,207);}
+    for (let i = 0; i < (assistantGearPage?assistantGearOffers.length:townMenu==='assistant'?assistantGoods.length:5); i++) {
       const y = 235 + i * 45;
       ctx.fillStyle = '#34433b'; ctx.fillRect(220, y, 520, 40); ctx.strokeStyle = '#b79b6a'; ctx.strokeRect(220, y, 520, 40);
       ctx.fillStyle = '#f2deb7'; ctx.font = '16px sans-serif';
       let label;
-      if (townMenu === 'general') label = townGoods[i].name + ' · ' + townGoods[i].price + ' 齒輪幣';
+      if(assistantGearPage){const offer=assistantGearOffers[i];label=offer.name+' · '+(purchases[offer.id]?'已擁有':offer.price+' 齒輪幣');}
+      else if (townMenu === 'general'||townMenu==='assistant') {const item=(townMenu==='assistant'?assistantGoods:townGoods)[i];label=item.name+' · '+item.price+' 齒輪幣';}
       else if (townMenu === 'clothes') {
         label = townClothes[i].name + ' · ' + (townCloakStyle === i + 1 ? '穿著中' : townCloakOwned[i] ? '免費換穿' : townClothes[i].price + ' 齒輪幣');
         ctx.fillStyle = townClothes[i].color; ctx.fillRect(235, y + 7, 26, 26); ctx.fillStyle = '#f2deb7';
       } else label = townDolls[i] + ' · 5 齒輪幣 · 收藏 ' + townPrizes[i] + ' 隻';
-      ctx.fillText((i + 1) + '　' + label, 490, y + 26);
+      ctx.fillText((i + 1) + '　' + label, 490, y + (assistantGearPage?18:26));
+      if(assistantGearPage){const offer=assistantGearOffers[i];ctx.font='12px sans-serif';ctx.fillStyle='#c6d3b9';ctx.fillText(equipmentOptions[offer.slot].find(item=>item.id===offer.id).description,490,y+34);}
     }
     if (townMenu === 'clothes') { ctx.fillStyle = '#b9d8c3'; ctx.fillText('6　換回原本的破披風（免費）', 480, 479); }
-    ctx.fillStyle = '#e1c9a0'; ctx.font = '14px sans-serif'; ctx.fillText(townNotice || '點選選項或按數字鍵', 480, 505);
+    ctx.fillStyle = '#e1c9a0'; ctx.font = '14px sans-serif'; ctx.fillText(townNotice || (townMenu==='assistant'?'Tab 切換補給／裝備 · 點選或按數字鍵購買':'點選選項或按數字鍵'), 480, 505);
     ctx.fillStyle = '#aebbaa'; ctx.fillText('按 Esc 關閉', 480, 528);
   }
   if (equipmentOpen) {
@@ -3142,7 +3704,7 @@ function draw() {
     const slots = [['red', '1 攻擊工具', '#dc906f'], ['blue', '2 防護工具', '#91bdda'], ['yellow', '3 探索工具', '#dbbf79']];
     slots.forEach(([slot, title, color], i) => {
       const x = 35 + i * 305; const items = equipmentOptions[slot];
-      ctx.fillStyle = '#292e2b'; ctx.fillRect(x, 115, 280, 265); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(x, 115, 280, 265);
+      ctx.fillStyle = '#292e2b'; ctx.fillRect(x, 115, 280, 295); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(x, 115, 280, 295);
       ctx.fillStyle = color; ctx.font = 'bold 19px sans-serif'; ctx.fillText(title, x + 140, 148);
       items.forEach((item, j) => {
         const y = 180 + j * 65; const selected = equipment[slot] === item.id; const available = item.unlocked();
@@ -3151,8 +3713,8 @@ function draw() {
         ctx.font = '13px sans-serif'; ctx.fillText(available ? item.description : item.hint, x + 140, y + 24);
       });
     });
-    ctx.fillStyle = '#ddc9a6'; ctx.font = '15px sans-serif'; ctx.fillText('點選工具或按 1、2、3 切換；F 使用攻擊工具（剩餘 ' + toolAmmo + '/4）', 480, 420);
-    ctx.fillStyle = '#aebbaa'; ctx.fillText(equipmentNotice || '在休息站休息可補滿工具次數；按 I 或 Esc 關閉', 480, 456);
+    ctx.fillStyle = '#ddc9a6'; ctx.font = '15px sans-serif'; ctx.fillText(postFall?'點選裝備或按 1、2、3 切換；V 鐵之矛消耗蒸汽':'點選工具或按 1、2、3 切換；F 使用攻擊工具（剩餘 ' + toolAmmo + '/4）', 480, 435);
+    ctx.fillStyle = '#aebbaa'; ctx.fillText(equipmentNotice || (postFall?'裝備與購買紀錄會保存；按 I 或 Esc 關閉':'在休息站休息可補滿工具次數；按 I 或 Esc 關閉'), 480, 456);
   }
   if (journalOpen) {
     ctx.fillStyle = 'rgba(15, 18, 17, .94)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -3169,6 +3731,8 @@ function draw() {
     if(altar1Claimed){ctx.fillStyle='#c4e4ae';ctx.fillText('祭壇 1：生命上限 +1 · V 鐵之矛',480,475);}
     ctx.fillStyle = '#a79d8a'; ctx.fillText('按 J 或 Esc 關閉紀錄冊', 480, 515);
   }
+  if(journalOpen&&isDockRoom())drawSmithJournal();
+  if(journalOpen&&isCitadelRoom())drawCitadelJournal();
   if (helpOpen) {
     ctx.fillStyle = 'rgba(15, 18, 17, .95)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.textAlign = 'center'; ctx.fillStyle = '#eed7aa'; ctx.font = 'bold 28px sans-serif'; ctx.fillText('操作說明', 480, 90);
@@ -3242,6 +3806,7 @@ function draw() {
     ctx.font = '18px sans-serif'; ctx.fillText(checkpoint.activated || elevatorCheckpoint.activated || greenhouseCheckpoint.activated || townCheckpoint.activated ? '按 R 從休息站重新出發' : '按 R 重新開始', 480, 290);
   }
   if(dockFallTick>=0)drawDockFall();
+  if(citadelLiftTarget!==null)drawCitadelLift();
 }
 let last = 0, accumulator = 0;
 function frame(time){ if (!last) last=time; accumulator += Math.min(time-last,100); last=time; while(accumulator >= 1000/60){update();ambientTime++;if(won) endingTime++;accumulator-=1000/60} draw();requestAnimationFrame(frame); }
