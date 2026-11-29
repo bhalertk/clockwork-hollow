@@ -91,10 +91,12 @@ assert.equal(createGame(game.storageData).run('room'), 0, 'selected checkpoint p
 const old = createGame({'steam-city-progress-v1': JSON.stringify({checkpoint:true, elevatorCheckpoint:true, greenhouseCheckpoint:true})});
 assert.equal(old.run('room'), 4, 'older saves keep their previous spawn');
 
-// Returning to a previously defeated Boss still starts a replayable encounter.
+// A defeated Boss stays cleared until the player explicitly starts a rematch.
 const replay = createGame(game.storageData);
 replay.run('changeRoom(3)');
-assert.equal(replay.run('bossDefeated && bossActive && boss.health===boss.maxHealth'), true);
+assert.equal(replay.run('bossDefeated && !bossActive'), true);
+replay.key('KeyT');
+assert.equal(replay.run('bossRematchRoom===3 && bossActive && boss.health===boss.maxHealth'), true);
 replay.run('mapOpen=true;draw()');
 assert.ok(replay.labels.includes('守衛房間'), 'map includes the current room');
 
@@ -1409,4 +1411,150 @@ for(let i=0;i<6;i++){citySupplies.run(`changeRoom(citadelCaches[${i}].room);wild
 assert.equal(createGame({...citySupplies.storageData}).run('citadelLoot.every(Boolean)'),true,'all six city supply claims persist');
 city.buttons['#restart-button']._click();assert.equal(city.run('!coworkerRepaired && !citadelEntered && citadelCheckpoints.every(c=>!c.station.activated) && citadelRelays.every(v=>!v) && factionTalkCounts.every(v=>v===0)'),true,'new game clears city and faction progression');
 
-console.log('All exploration, story, combat, parkour, quests, merchants, city routes, factions, travel and save checks passed.');
+// Four tidy challenge rooms connect to reachable platforms in the existing city.
+const challenges=citadelGame();
+for(const [parent,target,x] of [[47,63,475],[58,64,440],[52,65,440],[56,66,735]]){
+  challenges.run(`changeRoom(${parent});wildEnemies.forEach(e=>e.health=0);player.x=${parent===56?740:230};player.y=443;player.vx=0;player.vy=0;player.grounded=true;invulnerability=99999;dashCooldown=0;keys.clear()`);
+  challenges.key('Space');challenges.run('for(let i=0;i<55;i++)update()');challenges.keyup('Space');
+  if(parent!==56){
+    challenges.key('KeyD');for(let i=0;i<35&&challenges.run('player.x')<290;i++)challenges.run('update()');challenges.keyup('KeyD');challenges.run('player.vx=0');
+    challenges.key('Space');challenges.key('KeyD');for(let i=0;i<80;i++){if(i===7)challenges.key('ShiftLeft');if(challenges.run('player.x')>=x+5){challenges.keyup('KeyD');challenges.run('player.vx=0');}challenges.run('update()');if(i>5&&challenges.run('player.grounded'))break;}challenges.keyup('Space');challenges.keyup('KeyD');challenges.keyup('ShiftLeft');
+  }
+  challenges.key('KeyE');challenges.run('update();draw();mapOpen=true;draw();mapOpen=false');assert.equal(challenges.run('room'),target,'a jump and repaired dash reach every challenge gate');
+  assert.equal(challenges.run('roomPlatforms[room][1].x+roomPlatforms[room][1].w+roomPlatforms[room][2].x+roomPlatforms[room][2].w'),160+140+660+140,'the challenge platforms share a tidy symmetric layout');
+  if(target<65)for(let i=0;i<3;i++)challenges.key('KeyE');
+  challenges.run('gameOver=true;resetGame();respawnTimer=0');assert.equal(challenges.run('room'),43,'losing a challenge returns to the active station');
+}
+
+// Two new bosses have distinct attacks, phase changes, music, damage and persistent victories.
+for(const id of [63,64]){
+  const duel=citadelGame();duel.run(`changeRoom(${id});invulnerability=99999;draw()`);
+  assert.equal(duel.run('citadelArenaIntroActive() && citadelArenaBoss.irradiated'),true,'boss introductions preserve the radiation story');
+  duel.key('Escape');duel.run('update()');assert.equal(duel.run('paused'),true,'boss introductions can be paused');duel.key('Escape');
+  for(let i=0;i<3;i++)duel.key('KeyE');
+  duel.run('player.x=0;player.y=443;player.vx=0');duel.key('KeyE');duel.run('update()');assert.equal(duel.run('room'),id,'the boss locks the exit');
+  duel.run('citadelArenaBoss.timer=1;update()');assert.equal(duel.run('citadelArenaBoss.state'),'warning','the boss warns before attacking');
+  duel.run('for(let i=0;i<58;i++)update();draw()');
+  assert.equal(duel.run(`citadelBossHazards.filter(h=>h.kind==='${id===63?'wave':'raven'}').length`),id===63?2:3,'the opening attacks differ between the two bosses');
+  const clock=duel.run('citadelArenaBoss.musicTick');duel.key('Tab');duel.run('update();draw()');assert.equal(duel.run('citadelArenaBoss.musicTick'),clock,'the map pauses boss music and movement');duel.key('Tab');
+  if(id===63){
+    duel.run('citadelBossHazards.length=0;citadelArenaBoss.state="idle";citadelArenaBoss.attackIndex=2;citadelArenaBoss.timer=1;player.x=430;player.y=443;update();draw()');
+    assert.equal(duel.run('citadelBossHazards.length===3 && citadelBossHazards.every(h=>h.delay>0)'),true,'fire columns all have a warning');
+    duel.run('for(let i=0;i<54;i++)update()');assert.equal(duel.run('citadelBossHazards.some(h=>h.kind==="column" && h.delay===0)'),true,'warned fire columns become active');
+    duel.run('citadelBossHazards.length=0;citadelArenaBoss.state="warning";citadelArenaBoss.move="charge";citadelArenaBoss.timer=1;citadelArenaBoss.x=650;citadelArenaBoss.direction=-1;citadelArenaBoss.phase=2;citadelArenaBoss.combo=0;update();for(let i=0;i<40;i++)update()');
+    assert.equal(duel.run('citadelArenaBoss.state==="warning" && citadelArenaBoss.combo===1'),true,'phase two adds a warned second charge');
+  }else{
+    duel.run('citadelBossHazards.length=0;citadelArenaBoss.state="warning";citadelArenaBoss.move="blink";citadelArenaBoss.timer=1;player.x=100;update()');assert.equal(duel.run('citadelArenaBoss.state'), 'blink');
+    duel.run('for(let i=0;i<12;i++)update();draw()');assert.equal(duel.run('citadelArenaBoss.state'), 'featherTell','the blink gives a second warning before firing');
+    duel.run('for(let i=0;i<34;i++)update()');assert.equal(duel.run('citadelBossHazards.filter(h=>h.kind==="feather").length'),5,'the raven boss throws a five-feather fan');
+    duel.run('citadelBossHazards.length=0;citadelArenaBoss.state="warning";citadelArenaBoss.move="dive";citadelArenaBoss.timer=1;citadelArenaBoss.targetX=400;update();for(let i=0;i<24;i++)update();draw()');assert.equal(duel.run('citadelArenaBoss.state==="diveTell" && citadelArenaBoss.y===260'),true,'the aerial dive has a marked landing location');
+    duel.run('for(let i=0;i<58;i++)update()');assert.equal(duel.run('citadelArenaBoss.y'),419,'the raven boss returns to ground level for a counterattack');
+    duel.run('citadelBossHazards.length=0;citadelArenaBoss.state="recover";citadelArenaBoss.timer=999;addCitadelBossHazard("feather",400,450,16,10);player.x=350;player.y=443;player.vx=0;player.facing=1;attackCooldown=0');duel.attack();duel.run('update()');assert.equal(duel.run('citadelBossHazards.every(h=>!h.active)'),true,'raven feathers can be parried');
+  }
+  duel.run('citadelBossHazards.length=0;citadelArenaBoss.state="recover";citadelArenaBoss.timer=999;citadelArenaBoss.x=650;citadelArenaBoss.y=485-citadelArenaBoss.h;player.x=600;player.y=443;player.vx=0;player.facing=1;citadelArenaBoss.health=Math.floor(citadelArenaBoss.maxHealth/2)+1;citadelArenaBoss.phase=1;attackCooldown=0');duel.attack();duel.run('update()');assert.equal(duel.run('citadelArenaBoss.phase'),2,'half health activates phase two');
+  const hp=duel.run('citadelArenaBoss.health');duel.run('player.x=560;player.vx=0;steam=3;resetIronSpear()');duel.key('KeyV');duel.run('for(let i=0;i<8;i++)update()');assert.equal(duel.run('citadelArenaBoss.health'),hp-3,'the iron spear damages both new bosses');
+  duel.run('resetIronSpear();citadelArenaBoss.health=1;player.x=600;player.y=443;player.vx=0;player.facing=1;attackCooldown=0');duel.attack();duel.run('update();draw()');
+  const reward=id===63?40:45;assert.equal(duel.run(`citadelBossDefeated[${id-63}] && money===${reward} && citadelBossHazards.length===0`),true,'victory restores the boss, clears hazards and pays its reward');
+  assert.equal(createGame({...duel.storageData}).run(`citadelBossDefeated[${id-63}]`),true,'boss victories persist');
+  duel.run('player.x=0;player.y=443;player.vx=0');duel.key('KeyE');duel.run('update()');assert.equal(duel.run('room'),id===63?47:58,'the boss returns to its original gate');
+  duel.run(`changeRoom(${id});update()`);assert.equal(duel.run('!citadelArenaActive() && !citadelArenaIntroActive() && money==='+reward),true,'a cleared boss does not respawn or repeat its reward');
+}
+
+// Two faction gauntlets run three distinct waves and keep first-completion rewards.
+for(const id of [65,66]){
+  const waves=citadelGame();waves.run(`changeRoom(${id});invulnerability=99999;player.x=0;player.y=443`);waves.key('KeyE');waves.run('update()');assert.equal(waves.run('room'),id,'the gauntlet locks its exit');
+  for(let wave=1;wave<=3;wave++){
+    waves.run('while(gauntletWait>0)update();draw()');assert.equal(waves.run('wildEnemies.filter(e=>e.health>0).length'),wave,'each wave adds another enemy');
+    assert.equal(waves.run('wildEnemies.some(e=>e.type==='+(id===65?3:4)+')'),true,'each gauntlet includes its own faction enemy');
+    for(let i=0;i<wave;i++){waves.run(`wildEnemies.forEach(e=>{e.state='recover';e.timer=9999;});{const foe=wildEnemies[${i}];foe.health=1;player.x=foe.x-45;player.y=foe.y;player.vx=0;player.vy=0;player.facing=1;attackCooldown=0;}`);waves.attack();waves.run('update()');assert.equal(waves.run(`wildEnemies[${i}].health`),0,'sword combat defeats the gauntlet enemies');}waves.run('update()');
+  }
+  assert.equal(waves.run(`citadelGauntletCleared[${id-65}] && citadelShots.length===0`),true,'clearing wave three opens the room');const balance=waves.run('money');
+  assert.equal(createGame({...waves.storageData}).run(`citadelGauntletCleared[${id-65}]`),true,'gauntlet completion persists');
+  waves.run('player.x=0;player.y=443;player.vx=0');waves.key('KeyE');waves.run('update()');assert.equal(waves.run('room'),id===65?52:56,'the gauntlet returns to the proper main room');
+  waves.run(`changeRoom(${id});update();mapOpen=true;draw();mapOpen=false`);assert.equal(waves.run('wildEnemies.length===0 && money==='+balance),true,'re-entry cannot farm a cleared gauntlet reward');
+}
+
+// Infected faction troops remain separate from friendly flame and raven residents.
+const factionTroops=citadelGame();
+for(const [id,type] of [[44,3],[48,4]]){
+  factionTroops.run(`changeRoom(${id});wildEnemies.forEach(e=>{if(e.type!==${type})e.health=0;});{const e=wildEnemies.find(e=>e.type===${type});e.cooldown=0;player.x=e.x-100;player.y=443;player.vx=0;}invulnerability=99999;update();player.x=60;for(let i=0;i<66;i++)update();draw()`);
+  assert.equal(factionTroops.run(`wildEnemies.some(e=>e.type===${type}&&e.irradiated)`),true,'the new faction troop is visibly infected');
+  assert.equal(factionTroops.run(`citadelShots.filter(s=>s.kind==='${type===3?'axe':'corvid'}').length`),type===3?1:2,'the faction troop uses its unique attack');
+  if(type===3){factionTroops.run('for(let i=0;i<33;i++)update()');assert.ok(factionTroops.run('citadelShots.find(s=>s.kind==="axe").vx')>0,'the thrown axe returns toward its owner');}
+}
+factionTroops.run('changeRoom(51);draw();player.x=680;player.y=443;player.vx=0');factionTroops.key('KeyE');factionTroops.run('update()');assert.ok(factionTroops.run('logMessage').includes('歡迎'),'the original raven NPC remains friendly');
+factionTroops.run('citadelBossDefeated=[true,true];citadelGauntletCleared=[true,true]');factionTroops.buttons['#restart-button']._click();assert.equal(factionTroops.run('citadelBossDefeated.every(v=>!v) && citadelGauntletCleared.every(v=>!v)'),true,'new game clears all four challenge completions');
+for(const [id,note] of [[63,130.81],[64,220]]){
+  const music=citadelGame();music.run(`globalThis.challengeNotes=[];window.AudioContext=function(){this.state='running';this.currentTime=0;this.destination={};this.createOscillator=()=>({frequency:{setValueAtTime:v=>challengeNotes.push(v),exponentialRampToValueAtTime:()=>{}},connect:()=>{},start:()=>{},stop:()=>{}});this.createGain=()=>({gain:{setValueAtTime:()=>{},exponentialRampToValueAtTime:()=>{}},connect:()=>{}});};changeRoom(${id});citadelArenaIntroIndex=3;citadelArenaBoss.timer=999;challengeNotes.length=0;update()`);
+  assert.equal(music.run('challengeNotes[0]'),note,'the two bosses play different original melodies');music.run('muted=true;challengeNotes.length=0;citadelArenaBoss.musicTick=0;update()');assert.equal(music.run('challengeNotes.length'),0,'the existing mute setting silences both new boss themes');
+}
+
+// The strengthened flame commander uses timed combinations while keeping a repair window.
+const strongerFlame=citadelGame();strongerFlame.run('changeRoom(63);citadelArenaIntroIndex=3;invulnerability=99999');
+assert.equal(strongerFlame.run('citadelArenaBoss.maxHealth'),26,'the commander gains thirty percent more health');
+assert.equal(strongerFlame.run('citadelArenaBoss.w===101 && citadelArenaBoss.h===114 && citadelArenaBoss.y+citadelArenaBoss.h===485'),true,'the enlarged commander has a matching collider resting on the floor');
+strongerFlame.run('citadelArenaBoss.health=14;citadelArenaBoss.state="recover";citadelArenaBoss.timer=999;citadelArenaBoss.x=650;player.x=600;player.y=443;player.facing=1;player.vx=0;attackCooldown=0');strongerFlame.attack();strongerFlame.run('update()');
+assert.equal(strongerFlame.run('citadelArenaBoss.phase===2 && citadelArenaBoss.health===13'),true,'the stronger second phase starts at thirteen life');
+strongerFlame.run('citadelArenaBoss.x=460;citadelArenaBoss.state="warning";citadelArenaBoss.move="slam";citadelArenaBoss.timer=1;player.x=70;update();draw()');
+assert.equal(strongerFlame.run('citadelBossHazards.length===6 && citadelBossHazards.filter(h=>h.delay>0).length===4'),true,'phase two schedules three pairs of shockwaves');
+strongerFlame.run('for(let i=0;i<29;i++)update()');assert.equal(strongerFlame.run('citadelBossHazards.filter(h=>h.delay>0).length'),2,'the second wave follows after a visible delay');
+strongerFlame.run('for(let i=0;i<29;i++)update()');assert.equal(strongerFlame.run('citadelBossHazards.filter(h=>h.delay>0).length'),0,'the third shockwave follows as a separate beat');
+strongerFlame.run('citadelBossHazards.length=0;citadelArenaBoss.state="idle";citadelArenaBoss.attackIndex=2;citadelArenaBoss.timer=1;update();draw()');
+assert.equal(strongerFlame.run('citadelBossHazards.length'),7,'the commander prepares four primary and three follow-up columns');
+strongerFlame.run('for(let i=0;i<40;i++)update()');assert.equal(strongerFlame.run('citadelBossHazards.filter(h=>h.delay===0).length'),4,'only the first column group ignites initially');
+strongerFlame.run('for(let i=0;i<31;i++)update()');assert.equal(strongerFlame.run('citadelBossHazards.length===3 && citadelBossHazards.every(h=>h.delay>0)'),true,'the first group clears before the follow-up group ignites');
+strongerFlame.run('for(let i=0;i<10;i++)update()');assert.equal(strongerFlame.run('citadelBossHazards.length===3 && citadelBossHazards.every(h=>h.delay===0)'),true,'the follow-up column group ignites after its warning');
+strongerFlame.run('citadelBossHazards.length=0;citadelArenaBoss.state="charge";citadelArenaBoss.timer=10;citadelArenaBoss.direction=-1;citadelArenaBoss.x=500;citadelArenaBoss.combo=1;update()');assert.equal(strongerFlame.run('citadelArenaBoss.x'),492,'the overcharged dash moves faster');
+strongerFlame.run('citadelArenaBoss.timer=1;update();draw()');assert.equal(strongerFlame.run('citadelArenaBoss.state==="recover" && citadelBossHazards.length===2 && citadelBossHazards.every(h=>h.delay>0)'),true,'the second dash ends with warned aftershocks');
+strongerFlame.run('citadelBossHazards.length=0;citadelArenaBoss.x=650;citadelArenaBoss.state="recover";citadelArenaBoss.timer=110;citadelArenaBoss.move="slam";arenaFlameWaves();arenaFlameWaves(28);arenaFlameWaves(56);player.x=190;player.y=343;player.vx=0;player.vy=0;player.grounded=true;health=3;steam=3;invulnerability=0');strongerFlame.key('KeyQ');strongerFlame.run('for(let i=0;i<HEAL_DURATION;i++)update()');
+assert.equal(strongerFlame.run('health===4 && steam===0'),true,'the side platform still permits a full repair during the shockwave recovery');
+
+// Both factions gain another distinct frontline troop without increasing room enemy counts.
+const moreTroops=citadelGame();
+for(const [id,type,kind] of [[53,5,'jet'],[56,6,'returnFeather']]){
+  moreTroops.run(`changeRoom(${id});wildEnemies.forEach(e=>{if(e.type!==${type})e.health=0;});{const e=wildEnemies.find(e=>e.type===${type});e.cooldown=0;player.x=e.x-100;player.y=443;player.vx=0;player.vy=0;}invulnerability=99999;update();player.x=70;for(let i=0;i<65;i++)update();draw()`);
+  assert.equal(moreTroops.run(`citadelShots.filter(s=>s.kind==='${kind}').length`),type===5?1:2,'the new faction troop emits its own attack');
+  if(type===5){
+    moreTroops.run('const burner=wildEnemies.find(e=>e.type===5);player.x=burner.x+35;player.y=443;player.vx=0;player.facing=-1;attackCooldown=0');moreTroops.attack();moreTroops.run('update()');assert.equal(moreTroops.run('citadelShots.some(s=>s.kind==="jet"&&s.active)'),true,'a sword cannot parry the continuous flame jet');
+    moreTroops.run('player.x=700;player.y=443;player.vx=0;health=4;invulnerability=0;equipment.blue="heatplate";update()');assert.equal(moreTroops.run('health===3 && invulnerability===150 && citadelShots.some(s=>s.kind==="jet"&&s.active)'),true,'the jet persists after contact and uses environmental armor protection');
+  }else{moreTroops.run('for(let i=0;i<28;i++)update()');assert.equal(moreTroops.run('citadelShots.filter(s=>s.kind==="returnFeather"&&s.vx>0).length'),2,'both feather blades reverse direction before returning');}
+}
+moreTroops.run('changeRoom(48);wildEnemies.forEach(e=>e.health=0);wildEnemies[0].health=3;wildEnemies[0].state="recover";wildEnemies[0].timer=999;citadelShots.push({x:450,y:459,w:23,h:14,vx:0,vy:0,active:true,life:100,owner:wildEnemies[0],kind:"corvid"});player.x=350;player.y=443;player.vx=0;player.facing=1;steam=3;resetIronSpear()');moreTroops.key('KeyV');moreTroops.run('for(let i=0;i<7;i++)update()');assert.equal(moreTroops.run('citadelShots.every(s=>!s.active)||citadelShots.length===0'),true,'the iron spear also clears infected raven shadows');
+
+// Every cleared Boss can be practiced without changing progression or farming rewards.
+for(const id of [3,27,35,40,63,64]){
+  const rematch=citadelGame();
+  rematch.run(`bossDefeated=true;forestBossDefeated=true;citadelBossDefeated=[true,true];forestSeedOwned=false;forestSeedPlanted=true;importantGear1=true;money=123;changeRoom(${id});health=2;steam=1;toolAmmo=1;saveProgress();draw()`);
+  assert.ok(rematch.labels.some(label=>String(label).includes('按 T 重打')),'cleared rooms advertise rematches');
+  rematch.key('KeyT');
+  assert.equal(rematch.run(`bossRematchRoom===${id} && health===playerMaxHealth() && steam===3`),true,'T begins practice with fresh combat resources');
+  assert.equal(rematch.run('bossDefeated && forestBossDefeated && duelistDefeated && smithQuestStage===4 && citadelBossDefeated.every(Boolean)'),true,'starting practice keeps all victory flags');
+  rematch.run('saveProgress();draw()');
+  const restored=createGame({...rematch.storageData});
+  assert.equal(restored.run('bossRematchRoom===null && bossDefeated && forestBossDefeated && duelistDefeated && smithQuestStage===4 && money===123'),true,'reload preserves completed progression without persisting combat');
+  rematch.key('KeyE');rematch.run('update()');
+  assert.equal(rematch.run('townMenu===null && bossRematchRoom===room'),true,'practice cannot open the assistant shop or trigger room exits');
+  const actor=id===3||id===27?'boss':id===35?'duelist':id===40?'assistantBoss':'citadelArenaBoss';
+  rematch.run(`${actor}.x=650;${actor}.health=1;${actor}.state='recover';${actor}.timer=999;${actor}.y=485-${actor}.h;bossIntroTimer=0;player.x=600;player.y=443;player.vx=0;player.vy=0;player.facing=1;attackCooldown=0;`);
+  rematch.attack();rematch.run('update();draw()');
+  assert.equal(rematch.run('bossRematchRoom===null && money===123 && coins.length===0'),true,'a sword victory completes practice without rewards');
+  assert.equal(rematch.run('health===2 && steam===1 && toolAmmo===1'),true,'finishing restores the original resources');
+  assert.equal(rematch.run('smithQuestStage===4 && !dockFallPending && dockFallTick===-1 && !forestSeedOwned && importantGear1 && forestSeedPlanted && coworkerRepaired'),true,'practice never regresses a quest, replays the collapse or grants another seed');
+  rematch.key('KeyT');rematch.run('health=1;steam=0');rematch.key('KeyT');
+  assert.equal(rematch.run('bossRematchRoom===null && health===2 && steam===1 && !bossActive && !duelistActive() && !assistantActive() && !citadelArenaActive() && assistantTraps.length===0 && citadelBossHazards.length===0'),true,'T cancels and cleans all battle state');
+  rematch.key('KeyT');rematch.run('changeRoom(43)');
+  assert.equal(rematch.run('room===43 && bossRematchRoom===null && bossRematchSnapshot===null'),true,'room transitions clear the temporary encounter');
+}
+const rematchLoss=citadelGame();rematchLoss.run('citadelBossDefeated[0]=true;changeRoom(63)');rematchLoss.key('KeyT');rematchLoss.run('health=1;invulnerability=0;hurtPlayer(600);for(let i=0;i<DEATH_DURATION;i++)update()');
+assert.equal(rematchLoss.run('gameOver'),true,'practice retains the normal disassembly death animation');
+rematchLoss.key('KeyR');
+assert.equal(rematchLoss.run('bossRematchRoom===null && citadelBossDefeated[0] && room===43 && respawnTimer===RESPAWN_DURATION'),true,'dying returns to the rest station with victory and reassembly intact');
+const firstFight=citadelGame();firstFight.run('changeRoom(64)');firstFight.key('KeyE');firstFight.key('KeyE');firstFight.key('KeyE');firstFight.key('KeyT');
+assert.equal(firstFight.run('bossRematchRoom===null && citadelArenaActive()'),true,'a first-time fight cannot be cancelled as a rematch');
+const pendingReward=createGame();pendingReward.run('bossDefeated=true;changeRoom(3);dropCoins(850,443,25);globalThis.rewardCoinCount=coins.length');pendingReward.key('KeyT');pendingReward.key('KeyT');
+assert.equal(pendingReward.run('coins.length===rewardCoinCount'),true,'starting practice does not erase an uncollected first-victory reward');
+
+const rematchNewGame=citadelGame();rematchNewGame.run('citadelBossDefeated[0]=true;changeRoom(63)');rematchNewGame.key('KeyT');rematchNewGame.buttons['#restart-button']._click();
+assert.equal(rematchNewGame.run('bossRematchRoom===null && room===0 && money===0 && visitedRooms.every((seen,i)=>seen===(i===0)) && citadelBossDefeated.every(v=>!v)'),true,'new game during practice clears both temporary and permanent progress');
+
+console.log('All exploration, boss fights, gauntlets, faction troops, equipment, story and save checks passed.');
