@@ -1557,4 +1557,179 @@ assert.equal(pendingReward.run('coins.length===rewardCoinCount'),true,'starting 
 const rematchNewGame=citadelGame();rematchNewGame.run('citadelBossDefeated[0]=true;changeRoom(63)');rematchNewGame.key('KeyT');rematchNewGame.buttons['#restart-button']._click();
 assert.equal(rematchNewGame.run('bossRematchRoom===null && room===0 && money===0 && visitedRooms.every((seen,i)=>seen===(i===0)) && citadelBossDefeated.every(v=>!v)'),true,'new game during practice clears both temporary and permanent progress');
 
-console.log('All exploration, boss fights, gauntlets, faction troops, equipment, story and save checks passed.');
+// Region 6 is reached through the powered observatory, with a safe return and new rest stations.
+const sky=citadelGame();sky.run('changeRoom(62);player.x=910;player.y=443;player.vx=0');sky.key('KeyE');sky.run('update()');
+assert.equal(sky.run('room'),62,'the skyrail gate requires the observatory console');
+sky.run('citadelSurveyed=true;player.x=910;player.vx=0');sky.key('KeyE');sky.run('update();draw()');
+assert.equal(sky.run('room===67 && aerialEntered && activeCheckpoint==="aerialGate" && aerialCheckpoints[0].station.activated'),true,'entering region 6 establishes a safe checkpoint');
+sky.run('player.x=0;player.y=443;player.vx=0');sky.key('KeyE');sky.run('update()');assert.equal(sky.run('room===62 && player.x===850'),true,'the entrance returns to the observation deck');
+sky.run('player.x=910;player.vx=0');sky.key('KeyE');sky.run('update()');
+assert.equal(sky.run('aerialZones.length===14 && aerialEdges.length===16 && new Set(aerialZones.map(z=>JSON.stringify(z.platforms))).size===14'),true,'fourteen distinct collision layouts form an interconnected region');
+sky.run('const seenSky=new Set([67]);for(let pass=0;pass<10;pass++)for(const [a,b] of aerialEdges){if(seenSky.has(a))seenSky.add(b);if(seenSky.has(b))seenSky.add(a);}');assert.equal(sky.run('seenSky.size'),14,'every skyrail room connects to the entrance');
+for(const [source,side,x,y] of [[75,'right',910,443],[71,'down',810,443]]){
+  sky.run(`changeRoom(${source});wildEnemies.forEach(e=>e.health=0);player.x=${x};player.y=${y};player.vx=0;`);sky.key('KeyE');sky.run('update()');assert.equal(sky.run('room'),source,'both archive entrances require the two signals');
+}
+for(const source of [71,75]){sky.run(`changeRoom(${source});wildEnemies.forEach(e=>e.health=0);player.x=620;player.y=443;player.vx=0;`);sky.key('KeyE');sky.run('update()');}
+assert.equal(sky.run('aerialRelays.every(Boolean)'),true,'both signal devices can be repaired');
+sky.run('player.x=910;player.vx=0');sky.key('KeyE');sky.run('update()');assert.equal(sky.run('room'),76,'signal power opens the archive');
+sky.run('player.x=620;player.y=443;player.vx=0;money=0');sky.key('KeyE');sky.run('update()');sky.key('KeyE');sky.run('update();journalOpen=true;draw();journalOpen=false');
+assert.equal(sky.run('aerialArchiveRead && money===50'),true,'the ten-year-old record has a one-time reward');assert.ok(sky.labels.some(t=>String(t).includes('天軌曾先收到一道停機命令')),'the journal records the discovered clue');
+for(const [index,cache] of [[0,68],[1,70],[2,73]]){
+  sky.run(`changeRoom(${cache});wildEnemies.forEach(e=>e.health=0);player.x=aerialCaches[${index}].x;player.y=aerialCaches[${index}].y;player.vx=0;player.vy=0;updateAerialPickups();globalThis.onceCoins=money;updateAerialPickups()`);
+  assert.equal(sky.run(`aerialLoot[${index}] && money===onceCoins`),true,'skyrail supply caches are collected once');
+}
+sky.run('changeRoom(72);health=1;player.x=350;player.y=443;player.vx=0;update()');assert.equal(sky.run('health===playerMaxHealth() && activeCheckpoint==="aerialShelter"'),true,'the shelter activates and heals');
+sky.key('KeyI');assert.equal(sky.run('equipmentOpen'),true,'new rest stations allow equipment changes');sky.key('KeyI');sky.key('KeyG');sky.run('draw()');
+assert.equal(sky.run('travelPage===1 && travelDestinations.length===12'),true,'both skyrail stations fit on travel page two');sky.key('Minus');assert.equal(sky.run('room===67 && activeCheckpoint==="aerialGate"'),true,'minus reaches the eleventh destination');
+sky.run('respawnTimer=0;player.y=443;player.x=350');sky.key('KeyG');sky.key('Equal');assert.equal(sky.run('room===72 && activeCheckpoint==="aerialShelter"'),true,'equals reaches the twelfth destination');
+const skyReload=createGame({...sky.storageData});assert.equal(skyReload.run('room===72 && aerialEntered && aerialRelays.every(Boolean) && aerialArchiveRead && aerialLoot.every(Boolean) && aerialZiplineRide===null'),true,'new region progress and checkpoints survive reload');
+sky.run('respawnTimer=0;health=1;invulnerability=0;hurtPlayer(600);for(let i=0;i<DEATH_DURATION;i++)update()');sky.key('KeyR');assert.equal(sky.run('room===72 && aerialArchiveRead && respawnTimer===RESPAWN_DURATION'),true,'death keeps progress and rebuilds at the shelter');
+
+// Each zipline is reachable on foot at both ends, supports return travel and has a safe landing.
+for(const id of [68,73,74])for(const reverse of [false,true]){
+  const zip=citadelGame();zip.run(`changeRoom(${id});wildEnemies.forEach(e=>e.health=0);invulnerability=99999;const zipLine=aerialZiplines.find(l=>l.room===room);const startX=${reverse?'zipLine.x2':'zipLine.x1'},startY=${reverse?'zipLine.y2':'zipLine.y1'};player.x=startX-15;player.y=startY+18;player.vx=0;player.vy=0;player.grounded=true;`);
+  zip.key('KeyE');zip.run('update();draw()');assert.equal(zip.run('aerialZiplineRide!==null'),true,'E boards at either endpoint');
+  zip.run('for(let i=0;i<20;i++)update();globalThis.zipT=aerialZiplineRide.t');zip.key('Tab');zip.run('for(let i=0;i<15;i++)update();draw()');assert.equal(zip.run('aerialZiplineRide.t===zipT'),true,'the map pauses zipline movement');zip.key('Tab');
+  zip.run('for(let i=0;i<120 && aerialZiplineRide;i++)update();draw()');
+  assert.equal(zip.run(`aerialZiplineRide===null && player.grounded && Math.abs(player.x+15-${reverse?'zipLine.x1':'zipLine.x2'})<1 && Math.abs(player.y+player.h-(${reverse?'zipLine.y1':'zipLine.y2'}+60))<1`),true,'riding lands safely on the opposite platform');
+}
+const zipJump=citadelGame();zipJump.run('changeRoom(68);wildEnemies.forEach(e=>e.health=0);invulnerability=99999;player.x=225;player.y=363;player.vx=0;player.vy=0');zipJump.key('KeyE');zipJump.run('update();for(let i=0;i<20;i++)update()');zipJump.key('Space');zipJump.run('update()');
+assert.equal(zipJump.run('aerialZiplineRide===null && player.vy<0 && !player.grounded'),true,'jumping leaves the cable with upward momentum');zipJump.keyup('Space');
+zipJump.run('changeRoom(68);wildEnemies.forEach(e=>e.health=0);player.x=225;player.y=363;player.vx=0;player.vy=0');zipJump.key('KeyE');zipJump.run('update();for(let i=0;i<20;i++)update()');zipJump.key('KeyE');zipJump.run('update()');assert.equal(zipJump.run('aerialZiplineRide'),null,'E can drop from the cable without immediately reattaching');
+zipJump.run('changeRoom(68);wildEnemies.forEach(e=>e.health=0);player.x=225;player.y=363;player.vx=0;player.vy=0');zipJump.key('KeyE');zipJump.run('update();for(let i=0;i<10;i++)update();invulnerability=0;health=4;hurtPlayer(700)');assert.equal(zipJump.run('aerialZiplineRide===null && health===3'),true,'damage releases the cable before knockback');
+zipJump.run('changeRoom(68);player.x=225;player.y=363;startAerialZipline();changeRoom(67)');assert.equal(zipJump.run('aerialZiplineRide'),null,'room transitions cannot retain a stale cable');
+
+// The new enemy types have different attacks and retain existing parry, spear and hazard rules.
+const skyFight=citadelGame();
+for(const [id,type] of [[71,0],[69,1],[68,2]]){
+  skyFight.run(`changeRoom(${id});wildEnemies.forEach(e=>{if(e.type!==${type})e.health=0;});globalThis.skyFoe=wildEnemies.find(e=>e.type===${type});skyFoe.cooldown=0;player.x=skyFoe.x-100;player.y=443;player.vx=0;invulnerability=99999;update();player.x=70;for(let i=0;i<61;i++)update();draw();`);
+  if(type===0){assert.equal(skyFight.run('skyFoe.state==="lunge" && roomPlatforms[room].some(p=>p.y===485 && skyFoe.x>=p.x && skyFoe.x+skyFoe.w<=p.x+p.w)'),true,'the wheel-blade charges within its floor segment');}
+  if(type===1){assert.equal(skyFight.run('citadelShots.filter(s=>s.kind==="frostNeedle").length'),3,'the ice sentry throws a three-needle fan');}
+  if(type===2){assert.equal(skyFight.run('skyFoe.state'), 'dive','the patrol drone commits to its marked dive');}
+}
+skyFight.run('changeRoom(69);wildEnemies.forEach((e,i)=>{e.health=i===1?3:0;e.state="recover";e.timer=999;});citadelShots.push({x:420,y:455,w:16,h:8,vx:0,vy:0,life:100,active:true,owner:wildEnemies[1],kind:"frostNeedle"});player.x=370;player.y=443;player.vx=0;player.facing=1;attackCooldown=0');skyFight.attack();skyFight.run('update()');assert.equal(skyFight.run('citadelShots.every(s=>!s.active)'),true,'ice needles can be parried with the gear sword');
+skyFight.run('changeRoom(69);wildEnemies.forEach(e=>e.health=0);wildTicks=134;player.x=540;player.y=443;player.vx=0;player.vy=0;health=4;invulnerability=0;equipment.blue="heatplate";update()');assert.equal(skyFight.run('health===3 && invulnerability===150'),true,'the cold jet respects environmental armor protection');
+skyFight.run('changeRoom(68);wildEnemies.forEach(e=>e.health=0);player.x=370;player.y=465;player.vy=8;player.vx=0;health=4;invulnerability=0;update()');assert.equal(skyFight.run('health===3 && player.x===70 && player.y===443'),true,'falling off the skyrail returns to a safe bank with a single hit');
+
+// Every skyrail room and vertical gate can be traversed with the currently restored jump/dash.
+const skyWalk=citadelGame();skyWalk.run('aerialRelays=[true,true];let skyRescues=0;const originalSkyRescue=dockLavaRescue;dockLavaRescue=()=>{const hit=originalSkyRescue();if(hit)skyRescues++;return hit;};');
+for(let id=67;id<=76;id++)for(const right of [true,false]){
+  skyWalk.run(`changeRoom(${id});wildEnemies.forEach(e=>e.health=0);citadelShots.length=0;keys.clear();player.x=${right?70:820};player.y=443;player.vx=0;player.vy=0;player.grounded=true;invulnerability=99999;dashCooldown=0;skyRescues=0;`);
+  const moveKey=right?'KeyD':'KeyA';skyWalk.key(moveKey);let jumpTick=0;
+  for(let tick=0;tick<650&&(right?skyWalk.run('player.x')<885:skyWalk.run('player.x')>25);tick++){
+    if(jumpTick&&skyWalk.run('player.grounded')){skyWalk.keyup('Space');jumpTick=0;}
+    const edge=skyWalk.run(`player.grounded&&roomPlatforms[room].some(p=>Math.abs(p.y-player.y-player.h)<.01&&player.x+player.w>p.x&&player.x<p.x+p.w&&${right?'p.x+p.w<880&&player.x+player.w>=p.x+p.w-24':'p.x>30&&player.x<=p.x+24'})`);
+    if(!jumpTick&&edge){skyWalk.key('Space');jumpTick=1;}
+    if(jumpTick){if(jumpTick===7)skyWalk.key('ShiftLeft');jumpTick++;}skyWalk.run('update()');
+  }
+  skyWalk.keyup(moveKey);skyWalk.keyup('Space');skyWalk.keyup('ShiftLeft');
+  assert.ok(skyWalk.run(right?'player.x>=885':'player.x<=25'),`skyrail room ${id} is traversable ${right?'right':'left'}`);
+  assert.equal(skyWalk.run('skyRescues'),0,`skyrail room ${id} can be crossed without a fall rescue`);
+}
+for(const [upper,lower] of [[67,72],[69,74],[70,75],[71,76]]){
+  skyWalk.run(`changeRoom(${lower});wildEnemies.forEach(e=>e.health=0);player.x=220;player.y=443;player.vx=0;player.vy=0;player.grounded=true;keys.clear();invulnerability=99999`);skyWalk.key('Space');skyWalk.run('for(let i=0;i<55;i++)update()');skyWalk.keyup('Space');skyWalk.key('KeyE');skyWalk.run('update()');assert.equal(skyWalk.run('room'),upper,'upper skyrail gates need only a basic jump');
+  skyWalk.run('wildEnemies.forEach(e=>e.health=0);player.x=805;player.y=443;player.vx=0');skyWalk.key('KeyE');skyWalk.run('update()');assert.equal(skyWalk.run('room'),lower,'vertical links work downward too');
+}
+const skyLift=citadelGame();skyLift.run('changeRoom(70);wildEnemies.forEach(e=>e.health=0);const skyPlatform=roomPlatforms[room].find(p=>p.aerialLift);player.x=475;player.y=skyPlatform.y-player.h;player.vx=0;player.vy=0;player.grounded=true;invulnerability=99999;for(let i=0;i<120;i++)update()');
+assert.equal(skyLift.run('aerialLoot[1] && player.y<240'),true,'the windwheel lift carries the player to the upper supply cache');
+
+// The three skyrail branches have reachable raised entrances and return to their own platforms.
+const skyBranches=citadelGame();
+for(const [parent,child,startX] of [[69,77,460],[74,78,480],[73,79,545]]){
+  skyBranches.run(`changeRoom(${parent});wildEnemies.forEach(e=>e.health=0);citadelShots.length=0;player.x=${startX};player.y=443;player.vx=0;player.vy=0;player.grounded=true;keys.clear();invulnerability=99999;`);
+  skyBranches.run('player.x=220;player.y=443;player.vx=0;player.vy=0;player.grounded=true');
+  skyBranches.key('Space');skyBranches.run('for(let i=0;i<55;i++)update()');skyBranches.keyup('Space');
+  const launch=parent===74?330:parent===73?265:290;
+  skyBranches.key('KeyD');for(let i=0;i<60&&skyBranches.run('player.x')<launch;i++)skyBranches.run('update()');
+  skyBranches.key('Space');
+  const gateX=parent===69?445:parent===74?470:535;
+  for(let i=0;i<120&&(skyBranches.run('player.x')<gateX||!skyBranches.run('player.grounded'));i++)skyBranches.run('update()');
+  skyBranches.keyup('Space');skyBranches.keyup('KeyD');skyBranches.run('for(let i=0;i<6;i++)update()');
+  skyBranches.key('KeyE');skyBranches.run('update();draw()');
+  assert.equal(skyBranches.run('room'),child,'each marked branch gate enters the correct side room');
+  if(child===79)skyBranches.run('aerialGauntletCleared=true');
+  skyBranches.run('player.x=0;player.y=443;player.vx=0');skyBranches.key('KeyE');skyBranches.run('update()');
+  assert.equal(skyBranches.run('room'),parent,'the branch returns to its original gate');
+  assert.equal(skyBranches.run('roomPlatforms[room].some(p=>Math.abs(player.y+player.h-p.y)<.01&&player.x+player.w>p.x&&player.x<p.x+p.w)'),true,'the return point is supported by the source platform');
+}
+
+// Chained cables pick the next segment in the facing direction instead of forcing a reversal.
+const skyTrial=citadelGame();skyTrial.run('aerialEntered=true;changeRoom(78);invulnerability=99999;money=0');
+for(let segment=0;segment<3;segment++){
+  skyTrial.key('KeyE');skyTrial.run('update()');assert.equal(skyTrial.run(`aerialZiplineRide?.line===aerialZiplines[${segment+3}] && aerialZiplineRide.direction===1`),true,'E chooses the next forward cable at a shared anchor');
+  skyTrial.run('for(let i=0;i<75&&aerialZiplineRide;i++)update()');
+}
+assert.equal(skyTrial.run('aerialTrialCleared && aerialParts[1] && money===30 && player.grounded'),true,'the last cable awards the trial and its heating part');
+for(let segment=2;segment>=0;segment--){skyTrial.key('KeyE');skyTrial.run('update()');assert.equal(skyTrial.run(`aerialZiplineRide?.line===aerialZiplines[${segment+3}] && aerialZiplineRide.direction===-1`),true,'return travel chooses the previous cable');skyTrial.run('for(let i=0;i<75&&aerialZiplineRide;i++)update()');}
+assert.equal(skyTrial.run('money'),30,'repeat travel cannot farm the trial reward');
+skyTrial.run('changeRoom(74);changeRoom(78)');assert.equal(skyTrial.run('aerialTrialCleared && aerialZiplineRide===null'),true,'trial completion survives re-entry');
+
+// The colleague helps restore a real heater, with three persistent parts and a single reward.
+const warmth=citadelGame();warmth.run('aerialEntered=true;aerialCheckpoints[1].station.activated=true;changeRoom(72);player.x=550;player.y=443;player.vx=0;money=0');warmth.key('KeyE');warmth.run('update()');assert.equal(warmth.run('aerialWarmthQuest'),1,'the colleague starts the heater commission');
+for(let i=0;i<3;i++){warmth.run(`changeRoom(aerialWarmthParts[${i}].room);wildEnemies.forEach(e=>e.health=0);player.x=aerialWarmthParts[${i}].x;player.y=aerialWarmthParts[${i}].y;updateAerialPickups();`);}
+assert.equal(warmth.run('aerialParts.every(Boolean)'),true,'all heater parts are independently collectible');
+warmth.run('changeRoom(72);player.x=550;player.y=443;player.vx=0;health=1;steam=0;money=0');warmth.key('KeyE');warmth.run('update();draw()');warmth.key('KeyE');warmth.run('update()');
+assert.equal(warmth.run('aerialWarmthQuest===2 && money===35 && health===playerMaxHealth() && steam===3'),true,'repairing the heater restores supplies and pays once');assert.ok(warmth.labels.includes('暖爐已修復'),'the heater changes its appearance after the commission');
+assert.equal(createGame({...warmth.storageData}).run('aerialWarmthQuest===2 && aerialParts.every(Boolean)'),true,'heater repairs and parts persist after reload');
+
+// The optional guard battle runs 2/3/4 enemies, resets after death and never repeats its reward.
+const skyWaves=citadelGame();skyWaves.run('aerialEntered=true;aerialCheckpoints[0].station.activated=true;activeCheckpoint="aerialGate";changeRoom(79);invulnerability=99999;player.x=0;player.y=443;money=0');skyWaves.key('KeyE');skyWaves.run('update()');assert.equal(skyWaves.run('room'),79,'the guard battle locks its exit');
+for(let wave=1;wave<=3;wave++){
+  skyWaves.run('while(gauntletWait>0)update();draw()');assert.equal(skyWaves.run('wildEnemies.filter(e=>e.health>0).length'),wave+1,'each optional wave adds one infected rail guard');
+  skyWaves.run('wildEnemies.forEach(e=>{e.health=1;e.state="recover";e.timer=999;});');
+  for(let i=0;i<wave+1;i++){skyWaves.run(`const guard${wave}_${i}=wildEnemies[${i}];damageWildEnemy(guard${wave}_${i},false);`);}
+  skyWaves.run('update()');
+}
+assert.equal(skyWaves.run('aerialGauntletCleared && money===40 && citadelShots.length===0'),true,'wave three opens the room and grants the one-time reward');
+skyWaves.run('player.x=0;player.y=443;player.vx=0');skyWaves.key('KeyE');skyWaves.run('update()');assert.equal(skyWaves.run('room'),73,'the guard battle returns to the cargo yard');skyWaves.run('changeRoom(79)');assert.equal(skyWaves.run('wildEnemies.length===0 && money===40'),true,'cleared guard battles do not respawn');
+assert.equal(createGame({...skyWaves.storageData}).run('aerialGauntletCleared'),true,'the guard-battle victory persists');
+skyWaves.run('aerialGauntletCleared=false;changeRoom(79);while(gauntletWait>0)update();gameOver=true;resetGame();respawnTimer=0;changeRoom(79)');assert.equal(skyWaves.run('gauntletWave===1 && gauntletWait===90 && wildEnemies.length===0'),true,'death resets unfinished guard battles to the first wave');
+warmth.buttons['#restart-button']._click();assert.equal(warmth.run('aerialWarmthQuest===0 && aerialParts.every(v=>!v) && !aerialTrialCleared && !aerialGauntletCleared'),true,'new game clears all additional skyrail activities');
+
+// Earlier saves gain empty region-6 progress, and new-game clears the added flags and stations.
+const oldSkySave=createGame({'steam-city-progress-v1':JSON.stringify({postFall:true,familyStage:8,duelistDefeated:true,dockEntered:true,smithQuestStage:4,coworkerRepaired:true,citadelEntered:true,citadelSurveyed:true})});
+assert.equal(oldSkySave.run('!aerialEntered && !aerialArchiveRead && aerialRelays.every(v=>!v) && aerialLoot.every(v=>!v) && aerialCheckpoints.every(c=>!c.station.activated)'),true,'older saves initialize the new region without erasing progress');
+sky.buttons['#restart-button']._click();assert.equal(sky.run('!aerialEntered && !aerialArchiveRead && aerialRelays.every(v=>!v) && aerialLoot.every(v=>!v) && aerialCheckpoints.every(c=>!c.station.activated) && aerialZiplineRide===null'),true,'new game resets every added state');
+
+// Region 6 offers six real Boss memories in sequence, with no first-story rewards or progress changes.
+function rushGame(){const g=citadelGame();g.run('aerialEntered=true;aerialCheckpoints[0].station.activated=true;activeCheckpoint="aerialGate";bossDefeated=true;forestBossDefeated=true;forestSeedPlanted=true;forestSeedOwned=false;importantGear1=true;citadelBossDefeated=[false,false];changeRoom(80);health=2;steam=1;money=13;bossRushStages.forEach(s=>visitedRooms[s.room]=false);saveProgress();');return g;}
+function startRush(g){g.run('player.x=620;player.y=443;player.vx=0;player.vy=0;player.grounded=true');g.key('KeyE');g.run('update()');}
+function winRushBoss(g){
+  const id=g.run('room'),actor=id===3||id===27?'boss':id===35?'duelist':id===40?'assistantBoss':'citadelArenaBoss';
+  g.run(`${actor}.x=650;${actor}.y=485-${actor}.h;${actor}.health=1;${actor}.state='recover';${actor}.timer=999;bossIntroTimer=0;health=2;steam=0;player.x=600;player.y=443;player.vx=0;player.vy=0;player.facing=1;attackCooldown=0;invulnerability=99999;`);
+  g.attack();g.run('update();draw()');
+}
+const rush=rushGame();rush.run('globalThis.preRushVisited=JSON.stringify(visitedRooms)');startRush(rush);
+assert.equal(rush.run('bossRush?.phase==="break" && bossRush.wait===180 && health===playerMaxHealth() && steam===3'),true,'the console starts with full supplies and a three-second countdown');
+rush.run('player.x=0;player.y=443;player.vx=0');rush.key('KeyE');rush.run('update()');assert.equal(rush.run('room'),80,'the hub exit stays closed during preparation');
+const waitBeforeMap=rush.run('bossRush.wait');rush.key('Tab');rush.run('for(let i=0;i<20;i++)update();draw()');assert.equal(rush.run('bossRush.wait'),waitBeforeMap,'maps pause the countdown');rush.key('Tab');
+rush.run('while(bossRush.phase==="break")update()');
+for(const [index,id] of [[0,3],[1,27],[2,35],[3,40],[4,64],[5,63]]){
+  assert.equal(rush.run(`room===${id} && bossRush.index===${index} && bossRush.phase==='fight' && bossRematchRoom===${id}`),true,'the six bosses appear in the configured order');
+  if(id===64||id===63)assert.equal(rush.run('citadelArenaActive() && !citadelArenaIntroActive()'),true,'optional bosses are playable without setting their real victory flags');
+  if(index===0){rush.run('saveProgress()');const midRushReload=createGame({...rush.storageData});assert.equal(midRushReload.run('room===67 && bossRush===null && !bossRushCleared && money===13 && citadelBossDefeated.every(v=>!v)'),true,'reloading an unfinished memory returns to the station without changing progress');rush.run('player.x=880;player.y=443;player.vx=0');rush.key('KeyE');rush.run('update()');assert.equal(rush.run('room'),3,'E cannot skip a Boss memory');rush.key('Tab');rush.run('for(let i=0;i<20;i++)update();draw()');assert.ok(rush.labels.includes('區域 6 · Boss 連戰路線'),'the map shows the current rush route');rush.key('Tab');}
+  winRushBoss(rush);
+  if(index<5){
+    assert.equal(rush.run('room===80 && bossRush.phase==="break" && health===3 && steam===3 && money===13 && coins.length===0'),true,'each victory gives one life and steam, without individual Boss money');
+    if(index===0){rush.key('KeyQ');rush.run('for(let i=0;i<HEAL_DURATION;i++)update()');assert.equal(rush.run('health===4 && steam===0'),true,'preparation time is long enough for a real repair');}
+    const carried=rush.run('health'),carriedSteam=rush.run('steam');rush.run('while(bossRush.phase==="break")update()');assert.equal(rush.run('health'),carried,'the next Boss keeps the remaining health');assert.equal(rush.run('steam'),carriedSteam,'the next Boss does not refill spent intermission steam again');
+  }
+}
+assert.equal(rush.run('room===80 && bossRush===null && bossRematchRoom===null && bossRushCleared && money===113 && coins.length===0'),true,'the final boss completes the rush and pays exactly one hundred coins');
+assert.equal(rush.run('citadelBossDefeated.every(v=>!v) && duelistDefeated && smithQuestStage===4 && coworkerRepaired && !dockFallPending && dockFallTick===-1 && !forestSeedOwned && importantGear1 && forestSeedPlanted'),true,'the rush cannot replay a collapse, regress a quest or duplicate an ability/seed');
+assert.equal(rush.run('JSON.stringify(visitedRooms)===preRushVisited'),true,'memory fights do not mark unvisited story rooms as explored');
+assert.equal(createGame({...rush.storageData}).run('room===67 && bossRush===null && bossRushCleared && money===113 && citadelBossDefeated.every(v=>!v)'),true,'the clear flag and reward survive reload, while active battles do not');
+startRush(rush);rush.run('while(bossRush.phase==="break")update()');for(let i=0;i<6;i++){winRushBoss(rush);if(i<5)rush.run('while(bossRush.phase==="break")update()');}assert.equal(rush.run('money'),113,'repeating all six bosses does not repeat the first-clear reward');
+
+// Cancellation, death and new-game discard only the current run.
+for(const fighting of [false,true]){
+  const quit=rushGame();startRush(quit);if(fighting)quit.run('while(bossRush.phase==="break")update()');quit.key('KeyT');
+  assert.equal(quit.run('room===80 && bossRush===null && bossRematchRoom===null && bossRematchSnapshot===null && health===2 && steam===1 && money===13 && !bossRushCleared'),true,'T cancels from either phase and restores entry supplies');
+  quit.run('player.x=0;player.y=443;player.vx=0');quit.key('KeyE');quit.run('update()');assert.equal(quit.run('room===76 && player.y===363'),true,'after cancelling, the hub exits back to the archive platform');
+}
+const rushLoss=rushGame();startRush(rushLoss);rushLoss.run('while(bossRush.phase==="break")update();health=1;invulnerability=0;hurtPlayer(700);for(let i=0;i<DEATH_DURATION;i++)update()');assert.equal(rushLoss.run('gameOver'),true,'rush deaths use the normal disassembly animation');rushLoss.key('KeyR');assert.equal(rushLoss.run('room===67 && bossRush===null && bossRematchRoom===null && !bossRushCleared && respawnTimer===RESPAWN_DURATION'),true,'death rebuilds at the selected station without an active rush');
+rushLoss.run('respawnTimer=0;changeRoom(80)');startRush(rushLoss);rushLoss.run('while(bossRush.phase==="break")update()');assert.equal(rushLoss.run('bossRush.index===0 && room===3'),true,'retrying begins from the first Boss');
+const rushNewGame=rushGame();startRush(rushNewGame);rushNewGame.run('while(bossRush.phase==="break")update();bossRushCleared=true');rushNewGame.buttons['#restart-button']._click();assert.equal(rushNewGame.run('room===0 && bossRush===null && !bossRushCleared && bossRematchRoom===null && visitedRooms.every((v,i)=>v===(i===0))'),true,'new game during a Boss memory clears the rush and progression');
+const rushDoor=rushGame();rushDoor.run('changeRoom(76);player.x=740;player.y=443;player.vx=0;player.vy=0;player.grounded=true');rushDoor.key('Space');rushDoor.run('for(let i=0;i<55;i++)update()');rushDoor.keyup('Space');rushDoor.key('KeyE');rushDoor.run('update()');assert.equal(rushDoor.run('room===80 && bossRush===null'),true,'the archive high platform reaches the rush lobby without starting combat');
+
+console.log('All exploration, skyrail ziplines, side quests, six-Boss rush, gauntlets, equipment, story and save checks passed.');
