@@ -2,6 +2,13 @@
 (() => {
   const score = (name, stepFrames, voice, root, melody, extra = {}) => ({name, stepFrames, voice, root, melody, bass:[0,5,3,7], ...extra});
   const scores = {
+    branch10:score('封爐餘壓',15,'pluck',37,[61,0,64,68,61,0,59,64,56,0,61,63,64,59,56,0],{drums:'heavy',pad:'organ'}),
+    branch11:score('霧鐘潮痕',27,'bell',46,[82,0,77,80,0,75,73,0,78,0,75,70,0,73,77,0],{pad:'flute',meter:3}),
+    branch12:score('歸零之後',23,'piano',42,[66,69,0,73,71,0,66,64,62,0,66,69,0,64,61,0],{pad:'strings'}),
+    coalBoss:score('焚印與疾走',9,'brass',35,[59,62,59,66,63,59,57,62,55,59,63,66,62,57,59,0],{drums:'heavy'}),
+    tideBoss:score('倒映的追憶',12,'bell',44,[80,75,78,73,76,71,74,69,72,67,70,65,68,63,66,0],{pad:'flute',meter:3}),
+    zeroBoss:score('斷序重奏',8,'organ',34,[58,65,61,68,0,63,70,66,56,63,59,66,0,61,68,64],{drums:'heavy',meter:7}),
+
     ruins:score('鏽城餘燼',28,'pluck',45,[57,0,64,60,0,57,55,0,52,0,60,59,0,55,52,0],{pad:'strings'}),
     town:score('鐘樓鎮的早晨',18,'piano',48,[72,76,79,0,76,74,72,67,69,72,74,0,71,67,64,0],{meter:3,arp:true}),
     forest:score('發條果園',13,'flute',50,[74,77,81,79,77,74,72,0,69,72,76,77,74,72,69,0],{arp:true,drums:'light'}),
@@ -35,7 +42,22 @@
   };
   scores.judge2={...scores.judge,name:'聖機裁決・終審',stepFrames:7};
   scores.mirror2={...scores.mirror,name:'碎鏡圓舞・狂舞',stepFrames:8};
+  scores.resonance=score('回響樂庭',24,'pluck',48,[72,76,79,0,74,77,81,0,71,74,79,0,67,0,72,0],{pad:'bell'});
+  scores.resonanceGarden=score('鐘鈴花開',18,'bell',50,[86,81,78,0,83,79,74,0,81,78,74,0,76,0,74,0],{arp:true,pad:'flute'});
+  scores.resonanceDuet=score('留白的合奏',27,'piano',48,[72,0,76,79,0,77,74,0,69,0,72,76,0,74,72,0],{pad:'flute'});
+  scores.resonanceFinal=score('回聲終章',22,'bell',48,[72,76,79,84,83,79,76,0,74,77,81,86,84,81,79,0],{pad:'organ',arp:true});
+  scores.conductor=score('終拍指揮',12,'bell',45,[69,72,76,79,67,71,74,77,65,69,72,76,0,0,0,0],{drums:'light'});
+  scores.conductor2={...scores.conductor,name:'終拍・急奏',stepFrames:10};
+  scores.pressure=score('壓鳴泵心',14,'brass',38,[50,0,57,53,50,0,60,57,48,0,55,52,48,0,57,0],{drums:'heavy'});
+  scores.pressure2={...scores.pressure,stepFrames:11};
+  scores.dancer=score('斷鏈舞步',15,'pluck',47,[71,74,78,74,73,69,66,0,70,73,77,73,71,68,65,0],{meter:3,pad:'strings'});
+  scores.dancer2={...scores.dancer,stepFrames:12};
   const frequency = note => 440 * 2 ** ((note - 69) / 12);
+  scores.prisonSneak=score('鐵閘下的低語',24,'pluck',38,[50,0,57,0,53,0,48,0,50,0,55,53,0,46,0,0],{pad:'strings'});
+  scores.prison=score('解開的鎖輪',19,'brass',43,[55,58,62,0,60,55,53,0,58,62,65,0,60,57,55,0],{drums:'light'});
+  scores.warden=score('鐵律封鎖',13,'organ',36,[48,55,51,0,50,57,53,48,46,53,50,0,48,55,51,0],{drums:'heavy',pad:'brass'});
+  scores.warden2={...scores.warden,name:'暴動警鈴',stepFrames:10};
+  scores.prisonDawn=score('牢窗之外',25,'flute',48,[72,76,79,0,77,74,72,0,69,74,77,0,76,72,67,0],{pad:'bell'});
   const colors = {
     bell:{type:'sine',partials:[[1,1],[2.76,.18],[5.4,.06]],attack:.003,release:1.1},
     piano:{type:'triangle',partials:[[1,1],[2,.2]],attack:.004,release:.45},
@@ -46,16 +68,38 @@
     brass:{type:'triangle',partials:[[1,.8],[2,.15]],attack:.02,release:.16},
     chip:{type:'square',partials:[[1,.55]],attack:.002,release:.08}
   };
+  // One shared output path prevents music and simultaneous effects from bypassing the limiter.
+  const mixers=new WeakMap();
+  function createMixer(ctx){
+    if(mixers.has(ctx))return mixers.get(ctx);
+    const input=ctx.createGain(),master=ctx.createGain();let tail=input;
+    if(ctx.createBiquadFilter){const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.setValueAtTime(8000,ctx.currentTime);filter.Q.setValueAtTime(.55,ctx.currentTime);tail.connect(filter);tail=filter;}
+    if(ctx.createDynamicsCompressor){const limiter=ctx.createDynamicsCompressor();limiter.threshold.setValueAtTime(-18,ctx.currentTime);limiter.knee.setValueAtTime(12,ctx.currentTime);limiter.ratio.setValueAtTime(12,ctx.currentTime);limiter.attack.setValueAtTime(.003,ctx.currentTime);limiter.release.setValueAtTime(.18,ctx.currentTime);tail.connect(limiter);tail=limiter;}
+    if(ctx.createWaveShaper){const ceiling=ctx.createWaveShaper(),curve=new Float32Array(2048);for(let i=0;i<curve.length;i++){const x=i/(curve.length-1)*2-1;curve[i]=.5*Math.tanh(x*2);}ceiling.curve=curve;ceiling.oversample='2x';tail.connect(ceiling);tail=ceiling;}
+    tail.connect(master);master.gain.setValueAtTime(.7,ctx.currentTime);master.connect(ctx.destination);
+    let from=.7,to=.7,at=ctx.currentTime;
+    const mixer={input,setMuted(muted){const now=ctx.currentTime,current=from+(to-from)*Math.max(0,Math.min(1,(now-at)/.035));if(master.gain.cancelAndHoldAtTime)master.gain.cancelAndHoldAtTime(now);else{master.gain.cancelScheduledValues?.(now);master.gain.setValueAtTime(current,now);}from=current;to=muted?0:.7;at=now;if(master.gain.linearRampToValueAtTime)master.gain.linearRampToValueAtTime(to,now+.035);else master.gain.setValueAtTime(to,now+.035);}};
+    mixers.set(ctx,mixer);return mixer;
+  }
+  function fadeVoice(v,now){
+    if(v.fading)return;v.fading=true;
+    const param=v.gain.gain;
+    if(now<v.start){param.cancelScheduledValues?.(now);param.setValueAtTime(0,now);}
+    else if(param.cancelAndHoldAtTime)param.cancelAndHoldAtTime(now);
+    else{const value=now<v.attackEnd?.0001*(v.peak/.0001)**Math.max(0,(now-v.start)/(v.attackEnd-v.start)):v.peak*(.0001/v.peak)**Math.max(0,Math.min(1,(now-v.attackEnd)/(v.end-v.attackEnd)));param.cancelScheduledValues?.(now);param.setValueAtTime(Math.max(.0001,value),now);}
+    if(param.linearRampToValueAtTime)param.linearRampToValueAtTime(0,now+.025);else param.exponentialRampToValueAtTime(.0001,now+.025);
+    v.source.stop(Math.min(v.end,now+.03));
+  }
   function createPlayer(getContext) {
     const voices = new Set();
     let currentKey=null, step=0, frames=0, rootGain=null, boundContext=null;
     function bus(ctx) {
-      if(boundContext!==ctx){rootGain=ctx.createGain();rootGain.gain.setValueAtTime(.65,ctx.currentTime);rootGain.connect(ctx.destination);boundContext=ctx;}
+      if(boundContext!==ctx){rootGain=ctx.createGain();rootGain.gain.setValueAtTime(.65,ctx.currentTime);rootGain.connect(createMixer(ctx).input);boundContext=ctx;}
       return rootGain;
     }
     function stop() {
       const ctx=getContext(),now=ctx?.currentTime||0;
-      for(const v of voices){try{v.gain.gain.cancelScheduledValues?.(now);v.gain.gain.setValueAtTime(Math.max(.0001,v.gain.gain.value||.01),now);v.gain.gain.exponentialRampToValueAtTime(.0001,now+.06);v.source.stop(Math.min(v.end,now+.07));}catch(_){}}
+      for(const v of voices){try{fadeVoice(v,now);}catch(_){}}
       currentKey=null;step=0;frames=0;
     }
     function note(midi, voice='piano', duration=.3, volume=.022, offset=0) {
@@ -69,7 +113,7 @@
         gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(volume*level,start+color.attack);
         gain.gain.exponentialRampToValueAtTime(.0001,end);
         source.connect(gain);gain.connect(bus(ctx));
-        const entry={source,gain,end};voices.add(entry);
+        const entry={source,gain,end,start,attackEnd:start+color.attack,peak:volume*level,fading:false};voices.add(entry);
         source.onended=()=>{voices.delete(entry);source.disconnect?.();gain.disconnect?.();};
         source.start(start);source.stop(end);
       }
@@ -78,8 +122,8 @@
       const ctx=getContext();if(!ctx||ctx.state!=='running'||voices.size>=96)return;
       const source=ctx.createOscillator(),gain=ctx.createGain(),start=ctx.currentTime+offset,end=start+.13;
       source.type='sine';source.frequency.setValueAtTime(heavy?115:180,start);source.frequency.exponentialRampToValueAtTime(45,end);
-      gain.gain.setValueAtTime(heavy?.028:.012,start);gain.gain.exponentialRampToValueAtTime(.0001,end);
-      source.connect(gain);gain.connect(bus(ctx));const entry={source,gain,end};voices.add(entry);
+      gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(heavy?.022:.01,start+.006);gain.gain.exponentialRampToValueAtTime(.0001,end);
+      source.connect(gain);gain.connect(bus(ctx));const entry={source,gain,end,start,attackEnd:start+.006,peak:heavy?.022:.01,fading:false};voices.add(entry);
       source.onended=()=>{voices.delete(entry);source.disconnect?.();gain.disconnect?.();};source.start(start);source.stop(end);
     }
     function playStep(key,index,offset=0){
@@ -93,11 +137,11 @@
     }
     function update(key, enabled=true){
       const ctx=getContext();
-      if(!enabled||!key||!scores[key]||!ctx||ctx.state!=='running'){if(currentKey!==null)stop();return;}
+      if(!enabled||!key||!scores[key]||!ctx||ctx.state!=='running'){if(currentKey!==null||!enabled&&voices.size)stop();return;}
       if(currentKey!==key){stop();currentKey=key;}
       if(frames--<=0){playStep(key,step);const s=scores[key];frames=s.stepFrames+(s.swing?(step%2?-s.swing:s.swing):0)-1;step++;}
     }
     return {update,stop,playStep,get state(){return {key:currentKey,step,frames,voices:voices.size};}};
   }
-  globalThis.ClockworkMusic={scores,createPlayer};
+  globalThis.ClockworkMusic={scores,createPlayer,createMixer};
 })();
